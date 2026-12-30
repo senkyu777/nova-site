@@ -2,7 +2,7 @@ import { RELEASES } from './config.js';
 import { dateOf, github, readNotes, versionOf } from './releases.js';
 import { seal } from './crypto.js';
 import { Contour } from './contour.js';
-import { calm, flash, pauseAway, reveal, scramble, shine, slider, spotlight, wave } from './motion.js';
+import { calm, flash, follow, pauseAway, reveal, scramble, shine, slider, spotlight, wake, wave } from './motion.js';
 import { Music } from './music.js';
 import { Sky } from './sky.js';
 
@@ -89,34 +89,45 @@ styles.forEach((b) => b.addEventListener('click', () => {
 
 // ---------- Уровни защиты: таблица из README Nova ----------
 
+// Название, пояснение и три уровня: строгий, обычный, минимальный.
 const RULES = [
-  ['Блокировка рекламы и трекеров', 1, 1, 0],
-  ['Предупреждения об опасных сайтах (нужен свой ключ Google)', 1, 1, 1],
-  ['Переход на HTTPS', 1, 1, 1],
-  ['Запрос доступа к камере и микрофону', 1, 1, 1],
-  ['Блокировка всплывающих окон', 1, 1, 0],
-  ['Блокировка сторонних cookie', 1, 0, 0],
-  ['Вопрос перед открытием сайта без HTTPS', 1, 0, 0],
+  ['Блокировка рекламы и трекеров', 'Баннеры и счётчики, которые следят за вами с сайта на сайт, просто не загружаются. Списки обновляются раз в сутки.', 1, 1, 0],
+  ['Предупреждения об опасных сайтах', 'Если сайт замечен в обмане, Nova остановит вас до входа. В Google уходит только кусочек хеша, а не адрес. Для этого нужен свой ключ Google.', 1, 1, 1],
+  ['Переход на HTTPS', 'Если у сайта есть шифрованная версия, откроется она. Соседи по Wi-Fi не увидят, что вы там читаете и пишете.', 1, 1, 1],
+  ['Запрос доступа к камере и микрофону', 'Сайт не увидит вас, не услышит и не узнает, где вы, пока вы сами не разрешите.', 1, 1, 1],
+  ['Блокировка всплывающих окон', 'Сайт не откроет новое окно сам, пока вы ни на что не нажали.', 1, 1, 0],
+  ['Блокировка сторонних cookie', 'Чужим сервисам на странице труднее узнавать вас на разных сайтах. Иногда из-за этого ломается вход, поэтому на обычном уровне блокировка выключена.', 1, 0, 0],
+  ['Вопрос перед открытием сайта без HTTPS', 'Nova спросит, открывать ли сайт, где всё передаётся без шифрования.', 1, 0, 0],
 ];
 const levels = $$('#levels button');
 const list = $('#rules');
-const rows = RULES.map(([name]) => {
+const rows = RULES.map(([name, about], i) => {
   const li = document.createElement('li');
   const hint = Object.assign(document.createElement('span'), { className: 'skip' });
   const spark = Object.assign(document.createElement('i'), { className: 'flash' });
-  li.append(spark, $('.brand .star').cloneNode(true), name, hint);
+  const more = Object.assign(document.createElement('details'), { name: 'rule', open: i === 0 });
+  const summary = document.createElement('summary');
+  summary.append(name, hint);
+  more.append(summary, Object.assign(document.createElement('p'), { textContent: about }));
+  li.append(spark, $('.brand .star').cloneNode(true), more);
   list.append(li);
   return { li, hint };
 });
 function level(n, first = false) {
   press(levels, levels[n]);
+  $('#guard').dataset.level = n;
   let lit = 0;
   rows.forEach(({ li, hint }, i) => {
-    const on = RULES[i][n + 1] === 1;
+    const on = RULES[i][n + 2] === 1;
     if (on && !first && li.classList.contains('no')) flash(li, lit++ * 90);
     li.classList.toggle('no', !on);
     hint.textContent = on ? ': включено' : ': выключено';
   });
+  $('#sum').textContent = `Включено ${RULES.filter((r) => r[n + 2]).length} из ${RULES.length}. ${[
+    'Самый закрытый уровень: некоторые сайты придётся добавить в исключения.',
+    'Подходит почти всем: реклама исчезает, сайты работают.',
+    'Реклама остаётся, зато сайты точно ничего не заметят.',
+  ][n]}`;
 }
 levels.forEach((b, i) => b.addEventListener('click', () => level(i)));
 level(1, true);
@@ -142,7 +153,10 @@ let turn = 0;
 async function encrypt() {
   const mine = ++turn;
   const text = await seal(key, JSON.stringify({ k: '1', v: $('#plain').value }), 'demo');
-  if (mine === turn) scramble($('#sealed'), text);
+  if (mine !== turn) return;
+  scramble($('#sealed'), text);
+  $('#parcel').textContent = $('#plain').value || 'Пусто';
+  $('#parcel-sealed').textContent = text;
 }
 $('#plain').addEventListener('input', encrypt);
 if (crypto.subtle) encrypt();
@@ -154,12 +168,15 @@ $$('[data-download]').forEach(spotlight);
 slider($('.tabs'), 'aria-selected');
 for (const group of ['#themes', '#styles', '#levels', '#way']) slider($(group), 'aria-pressed');
 reveal([
-  ...$$('.band h2, .split p, .split .choice, .cipher, .map, .last .flare, .last .get, .last .note').map((el) => [el]),
+  ...$$('.band h2, .split > div > p, .split .choice, .page, .cipher, .map, .group > h3, .group > p, .last .flare, .last .get, .last .note').map((el) => [el]),
   $$('.guard li'),
-  $$('.more > div'),
+  ...$$('.cards').map((c) => [...c.children]),
+  $$('.trip li'),
   [$('#news-list')],
 ]);
-pauseAway($('.hero'), $('#ways'), $('.last'));
+pauseAway($('.hero'), $('#ways'), $('.trip'), $('.last'));
+wake($$('.cards li'));
+follow($('#dock'));
 
 // ---------- Последняя версия ----------
 

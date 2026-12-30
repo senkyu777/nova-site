@@ -141,12 +141,14 @@ test('сброс по почте отвязывает Google того, кто з
 });
 
 test('удаление просит пароль и стирает профиль', async (t) => {
-  const { call, db, signUp } = await start(t, { providers });
+  const { app, call, db, signUp } = await start(t, { providers });
   const token = (await signUp('a@mail.ru')).access_token;
   assert.equal((await call('POST', '/nova/delete', { token, body: {} })).status, 400);
-  assert.equal((await call('POST', '/nova/delete', { token, body: { password: auth('a') } })).status, 204);
+  assert.equal((await call('POST', '/nova/delete', { token, body: { password: auth('a') } })).status, 200);
   const g = (await trade(call, await google(t, call, anna))).json.access_token;
-  assert.equal((await call('POST', '/nova/delete', { token: g, body: {} })).status, 204);
+  assert.equal((await call('POST', '/nova/delete', { token: g, body: {} })).status, 200);
+  await db.run('UPDATE users SET delete_at = 1');
+  await app.sweep();
   for (const table of ['users', 'identities', 'avatars', 'sessions']) assert.equal((await db.all(`SELECT * FROM ${table}`)).length, 0, table);
 });
 

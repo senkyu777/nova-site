@@ -3,7 +3,7 @@ import { ICONS, NAMES as SERVICES, comeBack, goTo } from './oauth.js';
 import { shrink } from './picture.js';
 import { drawFace, remember } from './header.js';
 import { calm, slider } from './motion.js';
-import { hideEmail, secretEmail } from './secret.js';
+import { hideEmail, hideIp, secret, secretEmail } from './secret.js';
 import { byPassword, byRecovery, openByPassword, openByRecovery, pack, passwordKeys } from './crypto.js';
 
 const card = document.getElementById('card');
@@ -415,8 +415,111 @@ addEventListener('hashchange', () => {
   card.querySelector(`[data-tab="${id}"]`)?.click();
 });
 
+const when = (ms) => {
+  const date = new Date(ms);
+  const day = (d) => d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) });
+  const name = day(date) === day(new Date()) ? 'сегодня' : day(date) === day(new Date(Date.now() - 864e5)) ? 'вчера' : day(date);
+  return `${name} в ${date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`;
+};
+const countryName = (code) => {
+  try {
+    return code ? new Intl.DisplayNames('ru', { type: 'region' }).of(code) : 'Страна неизвестна';
+  } catch {
+    return 'Страна неизвестна';
+  }
+};
+
+/** Кто сейчас в аккаунте: устройство, страна, время и скрытый адрес. */
+function sessionsPart(user, list) {
+  const row = (s) => {
+    const known = Boolean(s.device);
+    const facts = h('span', {}, h('b', {}, s.device ?? 'Вход до появления этого списка'),
+      known ? `${countryName(s.country)}. ${s.at ? `Вход ${when(s.at)}` : 'Время входа неизвестно'}` : 'Подробности появятся, когда устройство снова выйдет на связь',
+      known && !s.current && s.seen - s.at > 60_000 ? h('small', {}, `На связи ${when(s.seen)}`) : null,
+      s.ip ? secret(s.ip, hideIp(s.ip), 'IP-адрес') : null);
+    return h('div', { class: 'row visit' }, facts, s.current
+      ? h('span', { class: 'badge' }, 'Этот сеанс')
+      : link('Закрыть', async (e) => {
+        const button = e.currentTarget;
+        button.disabled = true;
+        try {
+          await mine('DELETE', `/nova/sessions?id=${encodeURIComponent(s.id)}`);
+          await cabinet();
+        } catch (err) {
+          button.disabled = false;
+          button.textContent = err.message;
+        }
+      }));
+  };
+  return h('section', { class: 'part' }, h('h2', {}, 'Сеансы'),
+    h('p', {}, 'Где открыт ваш аккаунт. Эти сведения лежат в базе зашифрованными. Страна определяется по адресу сети, поэтому с VPN она будет другой.'),
+    h('div', { class: 'rows' }, ...list.map(row)),
+    h('div', { class: 'links' },
+      link('Выйти здесь', async () => {
+        await mine('POST', '/auth/v1/logout?scope=local').catch(() => {});
+        keep(null);
+        signIn(user.email);
+      }),
+      list.length < 2 ? null : link('Выйти на остальных устройствах', async (e) => {
+        const button = e.currentTarget;
+        button.disabled = true;
+        try {
+          await mine('POST', '/auth/v1/logout?scope=others');
+          await cabinet();
+        } catch (err) {
+          button.disabled = false;
+          button.textContent = err.message;
+        }
+      })));
+}
+
+const leaving = async () => {
+  await cabinet();
+  scrollTo({ top: 0 }); // срок и кнопка отмены вверху страницы
+};
+const stay = () => form('Оставить аккаунт', async () => {
+  await mine('DELETE', '/nova/delete');
+  await cabinet();
+}, []);
+
+/** Удаление в три шага: пароль, код из письма и неделя, чтобы передумать. */
+function removalPart(user, info) {
+  if (info.deleteAt) return null; // об этом говорит полоса над кабинетом
+  const steps = [info.password ? 'Введите пароль' : 'Подтвердите, что понимаете последствия', ...(info.mail ? ['Введите код из письма'] : []), 'Неделю аккаунт ещё можно вернуть, потом данные в облаке стираются навсегда'];
+  const list = h('ol', { class: 'steps' }, ...steps.map((text) => h('li', {}, text)));
+  const mark = (n) => [...list.children].forEach((li, i) => {
+    li.classList.toggle('done', i < n);
+    if (i === n) li.setAttribute('aria-current', 'step');
+    else li.removeAttribute('aria-current');
+  });
+  const body = h('div');
+  const first = () => {
+    mark(0);
+    body.replaceChildren(form(info.mail ? 'Получить код' : 'Удалить через неделю', async (v) => {
+      const proof = info.password ? { password: (await passwordKeys(user.email, v.password)).auth } : {};
+      const reply = await mine('POST', '/nova/delete', proof).catch((e) => {
+        throw e.code === 'invalid_credentials' ? new Told('Пароль не подошёл') : e;
+      });
+      if (!reply.id) return leaving();
+      mark(1);
+      body.replaceChildren(
+        h('p', {}, `Код отправлен на ${hideEmail(user.email)}.`),
+        form('Удалить через неделю', async (c) => {
+          await mine('PUT', '/nova/delete', { id: reply.id, code: c.code });
+          await leaving();
+        }, [code()], true),
+        h('div', { class: 'links' }, link('Отмена', first)));
+      body.querySelector('input').focus();
+    }, [info.password
+      ? password('Пароль', 'password', false)
+      : h('label', { class: 'check' }, h('input', { type: 'checkbox', required: true }), 'Да, удалить аккаунт и данные в облаке')], true));
+  };
+  first();
+  return fold('Удалить аккаунт', 'Данные на ваших компьютерах останутся.', list, body);
+}
+
 async function cabinet(fresh = false, problem = '') {
-  const [user, info] = await Promise.all([mine('GET', '/auth/v1/user'), mine('GET', '/nova/summary')]);
+  const [user, info, visits] = await Promise.all([mine('GET', '/auth/v1/user'), mine('GET', '/nova/summary'), mine('GET', '/nova/sessions')]);
   const vault = info.password ? null : await vaultOf();
   const fact = (name, value) => h('div', {}, h('dt', {}, name), h('dd', {}, String(value)));
   const empty = !Object.keys(info.kinds).length;
@@ -429,40 +532,13 @@ async function cabinet(fresh = false, problem = '') {
       h('dl', { class: 'facts' },
         ...(empty ? [] : Object.entries(NAMES).map(([k, name]) => fact(name, info.kinds[k] ?? 0))),
         fact('Занято', `${size(info.bytes)}`)));
-  const sessions = h('section', { class: 'part' }, h('h2', {}, 'Сеансы'), h('p', {}, `Сейчас открыто: ${info.sessions}`),
-      h('div', { class: 'links' },
-        link('Выйти здесь', async () => {
-          await mine('POST', '/auth/v1/logout?scope=local').catch(() => {});
-          keep(null);
-          signIn(user.email);
-        }),
-        link('Выйти на остальных устройствах', async (e) => {
-          const button = e.currentTarget;
-          button.disabled = true;
-          try {
-            await mine('POST', '/auth/v1/logout?scope=others');
-            await cabinet();
-          } catch (err) {
-            button.disabled = false;
-            button.textContent = err.message;
-          }
-        })));
-  const removal = fold('Удалить аккаунт', 'Почта и всё, что лежит в облаке, исчезнет сразу и навсегда. Данные на ваших компьютерах останутся.',
-      form('Удалить аккаунт', async (v) => {
-        const proof = info.password ? { password: (await passwordKeys(user.email, v.password)).auth } : {};
-        await mine('POST', '/nova/delete', proof).catch((e) => {
-          throw e.code === 'invalid_credentials' ? new Told('Пароль не подошёл') : e;
-        });
-        keep(null);
-        show(false, h('h1', {}, 'Аккаунт удалён'), h('p', {}, 'Данные на ваших компьютерах остались.'), h('div', { class: 'links' }, h('a', { class: 'link', href: './' }, 'На главную')));
-      }, [info.password
-        ? password('Пароль', 'password', false)
-        : h('label', { class: 'check' }, h('input', { type: 'checkbox', required: true }), 'Да, удалить аккаунт и данные в облаке')], true));
-  show(true, problem ? h('p', { class: 'told bad', role: 'alert' }, problem) : null, me.head, ...tabs({
+  show(true, problem ? h('p', { class: 'told bad', role: 'alert' }, problem) : null,
+    info.deleteAt ? h('section', { class: 'part leaving', role: 'status' }, h('h2', {}, `Аккаунт будет удалён ${when(info.deleteAt)}`), h('p', {}, 'До этого времени всё работает как обычно, и вы можете передумать.'), stay()) : null,
+    me.head, ...tabs({
     profile: [me.panel],
     safety: [twofaPart(user, info, me.safe), linkedPart(info), info.password ? changePassword(user) : firstPassword(user, vault)],
     data: [data],
-    account: [sessions, removal],
+    account: [sessionsPart(user, visits), removalPart(user, info)].filter(Boolean),
   }));
 }
 

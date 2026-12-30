@@ -84,16 +84,20 @@ const LATER = [
 
 // Столбцы, которых не было в первой версии. verified: почту подтвердили письмом или через Google.
 const COLUMNS = [
-  "nick TEXT NOT NULL DEFAULT ''",
-  'verified INTEGER NOT NULL DEFAULT 0',
-  'twofa INTEGER NOT NULL DEFAULT 0',
+  "users ADD COLUMN nick TEXT NOT NULL DEFAULT ''",
+  'users ADD COLUMN verified INTEGER NOT NULL DEFAULT 0',
+  'users ADD COLUMN twofa INTEGER NOT NULL DEFAULT 0',
+  // Когда удалить аккаунт. 0: не удалять.
+  'users ADD COLUMN delete_at INTEGER NOT NULL DEFAULT 0',
+  // Зашифрованные сведения о входе: устройство, адрес, страна и время.
+  "sessions ADD COLUMN info TEXT NOT NULL DEFAULT ''",
 ];
 
 export async function openDb(url, authToken) {
   const client = createClient({ url, authToken, intMode: 'number' });
   await client.batch([...SCHEMA, ...LATER], 'write');
   for (const column of COLUMNS) {
-    await client.execute(`ALTER TABLE users ADD COLUMN ${column}`).catch((e) => {
+    await client.execute(`ALTER TABLE ${column}`).catch((e) => {
       if (!/duplicate column/i.test(String(e?.message))) throw e;
     });
   }

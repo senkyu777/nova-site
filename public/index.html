@@ -84,7 +84,11 @@
   </div>
 </section>
 
-<section class="band split" id="guard">
+<nav class="dock" id="dock" aria-label="Разделы страницы">
+  <a href="#guard">Защита</a><a href="#ways">Дороги</a><a href="#sync">Синхронизация</a><a href="#inside">Возможности</a><a href="#news">Новое</a>
+</nav>
+
+<section class="band deep split" id="guard" data-level="1">
   <div>
     <h2>Защита, которую можно ослабить</h2>
     <p>Рекламу и трекеры Nova блокирует сама, без расширений. Если сайт ломается, выключите защиту только для него: щит в адресной строке.</p>
@@ -93,8 +97,15 @@
       <button data-level="1" aria-pressed="true">Обычный</button>
       <button data-level="2" aria-pressed="false">Минимальный</button>
     </div>
+    <div class="page" aria-hidden="true">
+      <b></b><i></i><i></i><i></i><i></i><i></i><i></i>
+      <span class="ad wide">реклама</span><span class="ad side">реклама</span>
+      <span class="ad pop">всплывающее окно</span>
+      <span class="crumb">чужие cookie</span>
+    </div>
+    <p class="sum" id="sum" aria-live="polite"></p>
   </div>
-  <ul class="guard" id="rules" aria-live="polite"></ul>
+  <ul class="guard" id="rules"></ul>
 </section>
 
 <section class="band split" id="ways" data-way="stars">
@@ -117,11 +128,11 @@
   </svg>
 </section>
 
-<section class="band split" id="sync">
+<section class="band deep split" id="sync">
   <div>
     <h2>Синхронизация, которую не прочитать</h2>
-    <p>Закладки, пароли, темы и настройки шифруются на вашем компьютере. Ключ получается из пароля, а сам пароль на сервер не уходит.</p>
-    <p>Поэтому сохраните ключ восстановления: без него и без пароля данные в облаке не откроет никто, даже мы.</p>
+    <p>Закладки, пароли, темы и настройки появятся на всех ваших компьютерах с Nova, а сервер их не прочтёт.</p>
+    <p>Сохраните ключ восстановления: без него и без пароля данные в облаке не откроет никто, даже мы.</p>
     <p><a href="account.html#new">Создать аккаунт</a></p>
   </div>
   <div class="cipher">
@@ -130,21 +141,43 @@
     <span class="cap">Это увидит сервер</span>
     <output id="sealed" for="plain" aria-live="off"></output>
   </div>
+  <div class="trip">
+    <div class="rail" aria-hidden="true"><div class="parcel"><span><b id="parcel">Рецепт бабушкиного пирога</b><b id="parcel-sealed">Ae7jeKCaIfpidByXqr</b></span></div></div>
+    <ol>
+      <li><h3>На вашем компьютере</h3><p>Nova запирает запись ещё до отправки. Ключ получается из вашего пароля, сам пароль никуда не уходит.</p></li>
+      <li><h3>В облаке</h3><p>Лежит набор символов. Сервер знает, сколько записей и когда они менялись, но не что внутри.</p></li>
+      <li><h3>На другом компьютере</h3><p>Вы входите со своим паролем, и запись снова читается.</p></li>
+    </ol>
+  </div>
 </section>
 
-<section class="band">
+<section class="band" id="inside">
   <h2>Что ещё внутри</h2>
-  <dl class="more">
-    <div><dt>Две вкладки рядом</dt><dd>Сайты делят окно пополам, границу можно двигать.</dd></div>
-    <div><dt>Группы вкладок</dt><dd>Свой цвет и имя, сворачиваются одним щелчком.</dd></div>
-    <div><dt>Спящие вкладки</dt><dd>Забытые выгружаются из памяти. Музыка и набранный текст не прерываются.</dd></div>
-    <div><dt>Громкость по вкладкам</dt><dd>Сделайте тише один сайт, не трогая остальные.</dd></div>
-    <div><dt>Командная строка</dt><dd>Ctrl+K находит команду, вкладку или адрес.</dd></div>
-    <div><dt>Переезд из Chrome и Edge</dt><dd>Мастер перенесёт закладки и историю, а пароли возьмёт из вашего файла.</dd></div>
-    <div><dt>Расширения Chrome</dt><dd>Ставятся из магазина. Работают не все, и Nova предупредит об этом до установки.</dd></div>
-    <div><dt>Свои темы</dt><dd>Соберите из шести цветов. Нечитаемые сочетания Nova поправит сама.</dd></div>
-    <div><dt>Код на виду</dt><dd>Как устроен браузер, можно посмотреть <a href="https://github.com/senkyu777/nova-browser">на GitHub</a>.</dd></div>
-  </dl>
+  <div class="group">
+    <h3>Порядок во вкладках</h3><p>Даже когда их сорок.</p>
+    <ul class="cards four">
+      <li class="m-split"><div class="mini" aria-hidden="true"><i></i><i></i><u></u></div><h4>Две вкладки рядом</h4><p>Сайты делят окно пополам. Удобно переписывать, сравнивать и смотреть видео за работой. Границу можно двигать.</p></li>
+      <li class="m-group"><div class="mini" aria-hidden="true"><b>Учёба</b><i></i><i></i><i></i></div><h4>Группы</h4><p>Соберите вкладки по темам, дайте имя и цвет. Щелчок сворачивает всю группу в одно слово.</p></li>
+      <li class="m-sleep"><div class="mini" aria-hidden="true"><i></i><b>z</b><b>z</b><b>z</b></div><h4>Сон</h4><p>Вкладка, к которой вы полчаса не возвращались, перестаёт занимать память. Музыка и набранный текст не пропадут.</p></li>
+      <li class="m-sound"><div class="mini" aria-hidden="true"><span><i></i><i></i><i></i><i></i></span><span><i></i><i></i><i></i><i></i></span></div><h4>Своя громкость</h4><p>Сделайте тише один сайт, а остальные не трогайте. Щелчок по динамику выключает звук совсем.</p></li>
+    </ul>
+  </div>
+  <div class="group">
+    <h3>Всё под рукой</h3><p>Меньше искать по меню.</p>
+    <ul class="cards three">
+      <li class="m-line"><div class="mini" aria-hidden="true"><b>закрепить вкладку</b><u></u></div><h4>Командная строка</h4><p>Нажмите Ctrl+K и напишите, что нужно: команду, открытую вкладку или адрес сайта.</p></li>
+      <li class="m-move"><div class="mini" aria-hidden="true"><span></span><i></i><i></i><i></i><span></span></div><h4>Переезд</h4><p>Мастер перенесёт закладки и историю из Chrome и Edge, а пароли возьмёт из файла, который вы сохраните сами.</p></li>
+      <li class="m-ext"><div class="mini" aria-hidden="true"><i></i><i></i><i></i><u></u></div><h4>Расширения Chrome</h4><p>Ставятся прямо из магазина. Работают не все, и Nova предупредит об этом до установки.</p></li>
+    </ul>
+  </div>
+  <div class="group">
+    <h3>Выглядит по-вашему</h3><p>Цвет и форма меняются отдельно.</p>
+    <ul class="cards three">
+      <li class="m-theme"><div class="mini" aria-hidden="true"><i data-theme="dark"></i><i data-theme="light"></i><i data-theme="space"></i><i data-theme="sunset"></i><i data-theme="forest"></i><i data-theme="ocean"></i></div><h4>Свои темы</h4><p>Соберите тему из шести цветов. Если текст станет плохо виден, Nova поправит оттенок сама.</p></li>
+      <li class="m-back"><div class="mini" aria-hidden="true"><i></i><i></i><i></i><u></u></div><h4>Фон главной</h4><p>Звёздное небо, готовая картинка или ваше фото. Копия фото остаётся на компьютере.</p></li>
+      <li class="m-dark"><div class="mini" aria-hidden="true"><span><i></i><i></i><i></i></span><span><i></i><i></i><i></i></span></div><h4>Тёмная ночь</h4><p>Сайты без тёмной темы можно затемнить, чтобы не слепили вечером.</p></li>
+    </ul>
+  </div>
 </section>
 
 <section class="band split" id="news">

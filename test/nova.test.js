@@ -118,5 +118,5 @@ test('два компьютера с Nova синхронизируются че�
   assert.equal(N.VaultKeys.unwrap(k1.wrap, after), null);
 
   await one.cloud.deleteUser();
-  assert.equal((await db.one('SELECT count(*) AS n FROM users')).n, 0);
+  assert.equal((await db.one('SELECT count(*) AS n FROM users WHERE delete_at > 0')).n, 1);
 });

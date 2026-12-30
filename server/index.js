@@ -21,6 +21,8 @@ const app = await createApp({
   mail: createMailer({ key: env.BREVO_API_KEY, from: env.MAIL_FROM }),
   siteUrl: env.SITE_URL ?? '',
   providers: providersFrom(env),
+  // Отдельный ключ необязателен: без него он получается из ключа доступа к базе, которого в самой базе нет.
+  visitKey: env.DATA_KEY || env.TURSO_AUTH_TOKEN,
   publicUrl: env.RENDER_EXTERNAL_URL || `http://localhost:${port}`,
   trustProxy: onRender,
   // В журнал не попадают адреса запросов: в ссылках из писем есть токен.

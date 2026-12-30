@@ -5,6 +5,7 @@ import fastifyStatic from '@fastify/static';
 import { hash, verify } from '@node-rs/argon2';
 import { limiter } from './limits.js';
 import { googlePicture, identify, pictureOf } from './providers.js';
+import { countryOf, createSealer, deviceOf } from './visits.js';
 
 // Сервер отвечает на те же адреса, что и Supabase, но только на те, которыми
 // пользуется Nova (src/main/cloud). Поэтому браузеру достаточно сменить адрес.
@@ -17,6 +18,7 @@ const REFRESH_MS = 90 * DAY;
 const LINK_MS = HOUR;
 const CODE_MS = 10 * MIN;
 const CODE_TRIES = 5;
+const GRACE_MS = 7 * 24 * HOUR;
 const MAX_BYTES = 50 * 1024 * 1024;
 const MAX_PUSH = 200;
 const KINDS = ['bookmark', 'history', 'setting', 'theme', 'password', 'extension'];
@@ -44,7 +46,7 @@ const refuse = (status, code, text) => {
   throw new Refusal(status, code, text);
 };
 
-export async function createApp({ db, mail = null, providers = {}, siteUrl = '', publicUrl = '', trustProxy = false, logger = false }) {
+export async function createApp({ db, mail = null, providers = {}, visitKey = '', siteUrl = '', publicUrl = '', trustProxy = false, logger = false }) {
   const app = Fastify({ logger, bodyLimit: 64 * 1024 });
   const nobody = await hash(secret(), ARGON);
   // Через запятую можно указать несколько своих адресов, первый главный.
@@ -94,12 +96,19 @@ export async function createApp({ db, mail = null, providers = {}, siteUrl = '',
 
   // ---------- Сеансы ----------
 
-  async function openSession(user, recovery = false) {
+  const sealer = createSealer(visitKey);
+  const visit = (req, at = Date.now()) => {
+    const from = ip(req);
+    return { device: deviceOf(req.headers), ip: from, country: countryOf(from), at, seen: Date.now() };
+  };
+
+  async function openSession(req, user, recovery = false) {
+    const id = randomUUID();
     const [access, refresh] = [secret(), secret()];
     const now = Date.now();
     await db.run(
-      'INSERT INTO sessions VALUES (?, ?, ?, ?, ?, ?, ?)',
-      randomUUID(), user.id, sha(access), now + ACCESS_MS, sha(refresh), now + REFRESH_MS, recovery ? now + HOUR : 0,
+      'INSERT INTO sessions (id, user_id, access, access_until, refresh, refresh_until, recovery_until, info) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      id, user.id, sha(access), now + ACCESS_MS, sha(refresh), now + REFRESH_MS, recovery ? now + HOUR : 0, sealer.seal(visit(req), id),
     );
     return tokens(user, access, refresh);
   }
@@ -115,7 +124,7 @@ export async function createApp({ db, mail = null, providers = {}, siteUrl = '',
   const signedIn = async (req) => {
     const token = /^Bearer ([\w-]{43})$/.exec(req.headers.authorization ?? '')?.[1];
     const row = token && (await db.one(
-      `SELECT s.id AS session, s.recovery_until, u.id, u.email, u.pass, u.created, u.bytes, u.nick, u.verified, u.twofa
+      `SELECT s.id AS session, s.recovery_until, u.id, u.email, u.pass, u.created, u.bytes, u.nick, u.verified, u.twofa, u.delete_at
        FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.access = ? AND s.access_until > ?`,
       sha(token), Date.now(),
     ));
@@ -167,7 +176,8 @@ export async function createApp({ db, mail = null, providers = {}, siteUrl = '',
     const id = secret();
     const code = String(randomInt(1_000_000)).padStart(6, '0');
     await db.run('INSERT INTO codes (id, user_id, purpose, code, until) VALUES (?, ?, ?, ?, ?)', sha(id), user.id, purpose, sha(id + code), Date.now() + CODE_MS);
-    await mail(user.email, `${code} — код для Nova`, `${purpose === 'login' ? 'Код для входа в Nova' : 'Код, чтобы включить двухэтапный вход в Nova'}: ${code}\n\nОн действует 10 минут. Никому его не говорите. Если вы его не просили, смените пароль: его, возможно, узнал кто-то ещё.`);
+    const what = { login: 'Код для входа в Nova', enable: 'Код, чтобы включить двухэтапный вход в Nova', delete: 'Код, чтобы удалить аккаунт Nova' }[purpose];
+    await mail(user.email, `${code} — код для Nova`, `${what}: ${code}\n\nОн действует 10 минут. Никому его не говорите. Если вы его не просили, смените пароль: его, возможно, узнал кто-то ещё.`);
     return id;
   }
 
@@ -223,7 +233,7 @@ export async function createApp({ db, mail = null, providers = {}, siteUrl = '',
       if (!mail || !old || old.confirmed) refuse(422, 'user_already_exists', 'Аккаунт с этой почтой уже есть');
       user.id = old.id;
     }
-    if (!mail) return openSession(user);
+    if (!mail) return openSession(req, user);
     await sendLink(req, user, 'signup', redirect, pass);
     return user;
   });
@@ -232,17 +242,17 @@ export async function createApp({ db, mail = null, providers = {}, siteUrl = '',
     if (req.query.grant_type === 'refresh_token') {
       const refresh = String(req.body?.refresh_token ?? '');
       const row = await db.one(
-        'SELECT s.id AS session, u.id, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.refresh = ? AND s.refresh_until > ?',
+        'SELECT s.id AS session, s.info, u.id, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.refresh = ? AND s.refresh_until > ?',
         sha(refresh), Date.now(),
       );
       if (!row) refuse(400, 'refresh_token_not_found', 'Сеанс закончился');
       // Токен обновления остаётся прежним: если ответ потеряется, человек не вылетит из аккаунта.
       const access = secret();
-      await db.run('UPDATE sessions SET access = ?, access_until = ?, refresh_until = ? WHERE id = ?',
-        sha(access), Date.now() + ACCESS_MS, Date.now() + REFRESH_MS, row.session);
+      await db.run('UPDATE sessions SET access = ?, access_until = ?, refresh_until = ?, info = ? WHERE id = ?',
+        sha(access), Date.now() + ACCESS_MS, Date.now() + REFRESH_MS, sealer.seal(visit(req, sealer.open(row.info, row.session)?.at ?? 0), row.session), row.session);
       return tokens(row, access, refresh);
     }
-    if (req.query.grant_type === 'pkce') return openSession(await personOf(await takeIdentity(req.body)));
+    if (req.query.grant_type === 'pkce') return openSession(req, await personOf(await takeIdentity(req.body)));
     if (req.query.grant_type !== 'password') refuse(400, 'unsupported_grant_type', 'Такой способ входа не поддерживается');
 
     const email = cleanEmail(req.body?.email);
@@ -264,12 +274,12 @@ export async function createApp({ db, mail = null, providers = {}, siteUrl = '',
       // Этот ответ Nova уже понимает: «Сначала подтвердите почту по ссылке из письма».
       if (!(await allowed(req, user))) refuse(400, 'email_not_confirmed', 'Разрешите вход по ссылке из письма и войдите ещё раз');
     }
-    return openSession(user);
+    return openSession(req, user);
   });
 
   app.post('/nova/mfa', async (req) => {
     const id = await useCode(req.body?.id, req.body?.code, 'login');
-    return openSession(await db.one('SELECT id, email FROM users WHERE id = ?', id));
+    return openSession(req, await db.one('SELECT id, email FROM users WHERE id = ?', id));
   });
 
   // ---------- Google и Apple ----------
@@ -428,7 +438,7 @@ export async function createApp({ db, mail = null, providers = {}, siteUrl = '',
       ['DELETE FROM identities WHERE user_id = ? AND (SELECT verified FROM users WHERE id = ?) = 0', link.id, link.id],
       ['UPDATE users SET verified = 1 WHERE id = ?', link.id],
     ]);
-    const s = await openSession(link, link.type === 'recovery');
+    const s = await openSession(req, link, link.type === 'recovery');
     const hashPart = new URLSearchParams({ access_token: s.access_token, refresh_token: s.refresh_token, expires_in: String(s.expires_in), type: link.type });
     return reply.redirect(`${link.redirect}#${hashPart}`, 303);
   });
@@ -540,9 +550,22 @@ export async function createApp({ db, mail = null, providers = {}, siteUrl = '',
     ['DELETE FROM users WHERE id = ?', id],
   ]);
   app.post('/rest/v1/rpc/nova_delete_me', mine, async ({ me }, reply) => {
-    await removeUser(me.id);
+    // Nova удаляет одной кнопкой, поэтому и здесь остаётся время передумать.
+    await planRemoval(me);
+    await db.run('DELETE FROM sessions WHERE user_id = ?', me.id);
     return reply.code(204).send();
   });
+
+  /** Аккаунт исчезнет через неделю. Повторная просьба срок не сдвигает. */
+  async function planRemoval(user) {
+    const at = user.delete_at || Date.now() + GRACE_MS;
+    if (!user.delete_at) {
+      await db.run('UPDATE users SET delete_at = ? WHERE id = ?', at, user.id);
+      const day = new Date(at).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+      await mail?.(user.email, 'Аккаунт Nova будет удалён', `Ваш аккаунт Nova и данные в облаке будут удалены ${day}.\n\nЕсли вы передумали или этого не просили, войдите и нажмите «Оставить аккаунт»:\n${accountPages[0]}`).catch((e) => app.log.error(e));
+    }
+    return at;
+  }
 
   // ---------- Только для сайта ----------
 
@@ -554,7 +577,7 @@ export async function createApp({ db, mail = null, providers = {}, siteUrl = '',
       db.all('SELECT provider, email FROM identities WHERE user_id = ?', me.id),
     ]);
     return {
-      nick: me.nick, avatar: avatar?.data ?? '', twofa: me.twofa === 1, mail: Boolean(mail), password: me.pass !== '',
+      deleteAt: me.delete_at, nick: me.nick, avatar: avatar?.data ?? '', twofa: me.twofa === 1, mail: Boolean(mail), password: me.pass !== '',
       linked: Object.fromEntries(linked.map((i) => [i.provider, i.email])),
       kinds: Object.fromEntries(kinds.map((k) => [k.kind, k.n])), bytes: me.bytes, limit: MAX_BYTES, sessions: devices.n,
     };
@@ -601,15 +624,35 @@ export async function createApp({ db, mail = null, providers = {}, siteUrl = '',
     await db.run('UPDATE users SET twofa = 0 WHERE id = ?', req.me.id);
     return reply.code(204).send();
   });
-  app.post('/nova/delete', mine, async (req, reply) => {
+  // Удаление: пароль, потом код из письма, потом неделя на раздумья.
+  app.post('/nova/delete', mine, async (req) => {
     if (req.me.pass) await confirmPassword(req);
-    await removeUser(req.me.id);
+    if (mail) return { id: await sendCode(req.me, 'delete') };
+    return { at: await planRemoval(req.me) };
+  });
+  app.put('/nova/delete', mine, async (req) => {
+    if ((await useCode(req.body?.id, req.body?.code, 'delete')) !== req.me.id) refuse(400, 'code_wrong', 'Код не подошёл');
+    return { at: await planRemoval(req.me) };
+  });
+  app.delete('/nova/delete', mine, async (req, reply) => {
+    await db.run('UPDATE users SET delete_at = 0 WHERE id = ?', req.me.id);
+    return reply.code(204).send();
+  });
+
+  app.get('/nova/sessions', mine, async ({ me }) => {
+    const rows = await db.all('SELECT id, info FROM sessions WHERE user_id = ? AND refresh_until > ?', me.id, Date.now());
+    return rows.map((r) => ({ id: r.id, current: r.id === me.session, ...sealer.open(r.info, r.id) }))
+      .sort((a, b) => b.current - a.current || (b.seen ?? 0) - (a.seen ?? 0));
+  });
+  app.delete('/nova/sessions', mine, async (req, reply) => {
+    await db.run('DELETE FROM sessions WHERE id = ? AND user_id = ?', String(req.query.id), req.me.id);
     return reply.code(204).send();
   });
   app.get('/nova/health', async () => ({ ok: true }));
 
   const sweep = async () => {
     const now = Date.now();
+    for (const { id } of await db.all('SELECT id FROM users WHERE delete_at > 0 AND delete_at < ?', now)) await removeUser(id);
     await db.batch([
       ['DELETE FROM sessions WHERE refresh_until < ?', now],
       ['DELETE FROM links WHERE until < ?', now],
@@ -618,6 +661,7 @@ export async function createApp({ db, mail = null, providers = {}, siteUrl = '',
     ]);
   };
   await sweep();
+  app.decorate('sweep', sweep);
   const timer = setInterval(() => sweep().catch((e) => app.log.error(e)), 6 * HOUR);
   timer.unref();
   app.addHook('onClose', async () => clearInterval(timer));

@@ -134,3 +134,33 @@ export function flash(li, delay) {
     { duration: 700, delay, easing: 'ease-out' },
   );
 }
+
+/** Помечает блок, когда он впервые показался: сценка внутри начинает двигаться. */
+export function wake(blocks) {
+  const seen = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      if (!isIntersecting) continue;
+      target.classList.add('seen');
+      seen.unobserve(target);
+    }
+  }, { rootMargin: '0px 0px -18% 0px' });
+  blocks.forEach((b) => seen.observe(b));
+}
+
+/** Полоска разделов показывает, какой из них сейчас на экране. */
+export function follow(dock) {
+  const links = [...dock.querySelectorAll('a')];
+  const sections = links.map((a) => document.querySelector(a.hash));
+  const visible = new Set();
+  slider(dock, 'aria-current');
+  const seen = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) visible[isIntersecting ? 'add' : 'delete'](target);
+    const now = links[sections.findIndex((s) => visible.has(s))];
+    if (!now || now.ariaCurrent === 'true') return;
+    for (const a of links) a.toggleAttribute('aria-current', false);
+    now.setAttribute('aria-current', 'true');
+    // На телефоне полоска прокручивается сама, страница при этом не двигается.
+    dock.scrollTo({ left: now.offsetLeft - (dock.clientWidth - now.offsetWidth) / 2, behavior: calm.matches ? 'auto' : 'smooth' });
+  }, { rootMargin: '-35% 0px -60% 0px' });
+  sections.forEach((s) => seen.observe(s));
+}

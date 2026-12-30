@@ -101,11 +101,16 @@ test('смена пароля требует старый и выводит др
 });
 
 test('удаление аккаунта стирает всё', async (t) => {
-  const { call, signUp, db } = await start(t);
+  const { app, call, signUp, db } = await start(t);
   const { access_token: token } = await signUp('a@mail.ru');
   await call('POST', items, { token, body: [item('1', 1)] });
   await call('POST', '/rest/v1/nova_vault', { token, body: { wrapped: ['k'] } });
   assert.equal((await call('POST', '/rest/v1/rpc/nova_delete_me', { token, body: {} })).status, 204);
+  assert.equal((await call('GET', '/auth/v1/user', { token })).status, 401);
+  await app.sweep();
+  assert.equal((await db.one('SELECT count(*) AS n FROM items')).n, 1, 'неделю данные ещё можно вернуть');
+  await db.run('UPDATE users SET delete_at = 1');
+  await app.sweep();
   for (const table of ['users', 'sessions', 'items', 'vault', 'links']) assert.equal((await db.one(`SELECT count(*) AS n FROM ${table}`)).n, 0, table);
 });
 
