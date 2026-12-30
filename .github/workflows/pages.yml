@@ -13,7 +13,7 @@ concurrency:
   group: pages
 jobs:
   publish:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     environment:
       name: github-pages
