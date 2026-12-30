@@ -50,9 +50,53 @@ const SCHEMA = [
     UPDATE users SET bytes = bytes - length(old.data) WHERE id = old.user_id; END`,
 ];
 
+const LATER = [
+  `CREATE TABLE IF NOT EXISTS avatars (user_id TEXT PRIMARY KEY, data TEXT NOT NULL)`,
+  // Google и Apple, привязанные к аккаунту.
+  `CREATE TABLE IF NOT EXISTS identities (
+    provider TEXT NOT NULL,
+    sub TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    email TEXT NOT NULL,
+    PRIMARY KEY (provider, sub)
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS identities_user ON identities (user_id, provider)`,
+  // Начатый вход через сервис. Человек известен после возвращения, поле who.
+  `CREATE TABLE IF NOT EXISTS oauth (
+    id TEXT PRIMARY KEY,
+    provider TEXT NOT NULL,
+    nonce TEXT NOT NULL,
+    redirect TEXT NOT NULL,
+    challenge TEXT NOT NULL,
+    until INTEGER NOT NULL,
+    who TEXT
+  )`,
+  // Коды из писем и разрешённые входы.
+  `CREATE TABLE IF NOT EXISTS codes (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    purpose TEXT NOT NULL,
+    code TEXT NOT NULL,
+    until INTEGER NOT NULL,
+    tries INTEGER NOT NULL DEFAULT 0
+  )`,
+];
+
+// Столбцы, которых не было в первой версии. verified: почту подтвердили письмом или через Google.
+const COLUMNS = [
+  "nick TEXT NOT NULL DEFAULT ''",
+  'verified INTEGER NOT NULL DEFAULT 0',
+  'twofa INTEGER NOT NULL DEFAULT 0',
+];
+
 export async function openDb(url, authToken) {
   const client = createClient({ url, authToken, intMode: 'number' });
-  await client.batch(SCHEMA, 'write');
+  await client.batch([...SCHEMA, ...LATER], 'write');
+  for (const column of COLUMNS) {
+    await client.execute(`ALTER TABLE users ADD COLUMN ${column}`).catch((e) => {
+      if (!/duplicate column/i.test(String(e?.message))) throw e;
+    });
+  }
   return {
     all: async (sql, ...args) => (await client.execute({ sql, args })).rows,
     one: async (sql, ...args) => (await client.execute({ sql, args })).rows[0] ?? null,

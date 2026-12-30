@@ -11,6 +11,7 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
+      # Если страницы открывают и по второму адресу, допишите его через запятую.
       # Сюда ведут ссылки из писем, в них есть вход в аккаунт. Адрес должен быть только своим:
       # nova-browser.onrender.com занят чужим сайтом.
       - key: SITE_URL
@@ -22,6 +23,18 @@ services:
       - key: BREVO_API_KEY
         sync: false
       - key: MAIL_FROM
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: APPLE_CLIENT_ID
+        sync: false
+      - key: APPLE_TEAM_ID
+        sync: false
+      - key: APPLE_KEY_ID
+        sync: false
+      - key: APPLE_PRIVATE_KEY
         sync: false
 
   # Страницы лежат отдельно: они открываются сразу, даже когда сервер спит.

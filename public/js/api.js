@@ -8,7 +8,16 @@ const TEXTS = {
   same_password: 'Новый пароль совпадает со старым',
   over_request_rate_limit: 'Слишком много попыток. Подождите 15 минут',
   over_email_send_rate_limit: 'Письма отправлялись слишком часто. Попробуйте через час',
-  mail_disabled: 'Сброс пароля по почте пока не настроен',
+  mail_disabled: 'Письма на сервере пока не настроены',
+  code_wrong: 'Код не подошёл. Проверьте цифры в письме',
+  code_expired: 'Код устарел. Запросите новый',
+  nick_long: 'Ник не длиннее 32 символов',
+  bad_picture: 'Подойдёт PNG, JPEG или WebP',
+  last_login: 'Это единственный способ войти. Сначала задайте пароль',
+  identity_taken: 'Этот профиль уже привязан к другому аккаунту Nova',
+  flow_state_not_found: 'Вход устарел. Попробуйте ещё раз',
+  provider_email_needs_verification: 'Сервис не подтвердил вашу почту',
+  access_denied: 'Вход отменён',
 };
 
 export class ApiError extends Error {

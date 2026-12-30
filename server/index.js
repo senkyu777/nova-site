@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { createApp } from './app.js';
 import { openDb } from './db.js';
 import { createMailer } from './mail.js';
+import { providersFrom } from './providers.js';
 
 const { env } = process;
 const port = Number(env.PORT) || 3000;
@@ -19,6 +20,7 @@ const app = await createApp({
   db,
   mail: createMailer({ key: env.BREVO_API_KEY, from: env.MAIL_FROM }),
   siteUrl: env.SITE_URL ?? '',
+  providers: providersFrom(env),
   publicUrl: env.RENDER_EXTERNAL_URL || `http://localhost:${port}`,
   trustProxy: onRender,
   // В журнал не попадают адреса запросов: в ссылках из писем есть токен.

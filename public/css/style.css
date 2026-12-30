@@ -230,6 +230,32 @@ main { overflow-x: clip; }
 @keyframes rest { from { opacity: .55; transform: scale(.94); } to { opacity: 1; transform: scale(1.04); } }
 .field input:focus { box-shadow: 0 0 34px -6px var(--glow); }
 
+/* ---------- Профиль и сервисы ---------- */
+.me { display: flex; align-items: center; gap: 24px; }
+.me > div { min-width: 0; }
+.me p { color: var(--text-2); margin-top: 4px; overflow-wrap: anywhere; }
+.me .links { margin-top: 10px; }
+.pick { position: relative; flex: none; width: 104px; height: 104px; border-radius: 50%; cursor: pointer; box-shadow: 0 0 44px -8px var(--glow); transition: scale .3s, opacity .3s; }
+.pick:hover { scale: 1.04; }
+.pick.busy { opacity: .5; }
+.pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.pick:focus-within { outline: 2px solid var(--accent); outline-offset: 4px; }
+.face { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; background: var(--accent); color: var(--on); font: 600 40px var(--display); }
+.face img { width: 100%; height: 100%; object-fit: cover; }
+.form.inline { margin-top: 28px; }
+.form.inline .button { justify-self: start; }
+.code { font-size: 24px; letter-spacing: .3em; }
+.services, .rows { display: grid; gap: 10px; margin-top: 18px; }
+.services[hidden], .part[hidden] { display: none; }
+.service, .row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 18px; border-radius: 14px; background: var(--surface-2); color: var(--text); font: inherit; font-weight: 500; }
+.service { border: 0; justify-content: center; cursor: pointer; transition: box-shadow .3s; }
+.service:hover { box-shadow: 0 0 30px -6px var(--glow); }
+.service svg, .row svg { width: 20px; height: 20px; flex: none; }
+.row { flex-wrap: wrap; }
+.row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--text-2); font-weight: 400; }
+.row b { display: block; color: var(--text); font-weight: 500; }
+@media (max-width: 480px) { .me { gap: 16px; } .pick { width: 80px; height: 80px; } }
+
 /* Смена темы кругом от кнопки, motion.js */
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 .swap, .swap * { transition: none !important; }

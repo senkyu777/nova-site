@@ -7,13 +7,14 @@ import { openDb } from '../server/db.js';
 export const auth = (c) => `Nv1!${c.repeat(43)}`;
 
 /** Настоящий сервер на временной базе. */
-export async function start(t, { withMail = false } = {}) {
+export async function start(t, { withMail = false, providers = {} } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'nova-'));
   const db = await openDb(`file:${join(dir, 'test.db')}`);
   const inbox = [];
   const app = await createApp({
     db,
-    mail: withMail ? async (to, subject, text) => void inbox.push({ to, link: /http\S+/.exec(text)[0] }) : null,
+    mail: withMail ? async (to, subject, text) => void inbox.push({ to, link: /http\S+/.exec(text)?.[0], code: /\b\d{6}\b/.exec(subject)?.[0] }) : null,
+    providers,
     siteUrl: 'https://nova.example',
     publicUrl: 'http://127.0.0.1',
   });
