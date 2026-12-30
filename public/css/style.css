@@ -554,9 +554,18 @@ section:not([data-way='straight']) .way.straight .light, section:not([data-way='
 .calm .m-move .mini i:nth-of-type(3) { opacity: 1; transform: translateX(62%); }
 .calm .m-back .mini i:nth-child(2) { transform: none; clip-path: polygon(38% 0, 100% 0, 100% 100%, 30% 100%); }
 .calm .m-back .mini i:nth-child(3) { transform: none; clip-path: polygon(70% 0, 100% 0, 100% 100%, 62% 100%); }
-.still-note { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 18px; margin: 26px auto 0; color: var(--text-2); font-size: 15px; text-align: center; }
-.still-note button, .foot button { min-height: 32px; font-size: 15px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
-.still-note button { color: var(--accent); }
+.ask-motion { position: fixed; z-index: 8; right: 24px; bottom: 24px; display: flex; align-items: center; gap: 16px; max-width: calc(100vw - 32px); padding: 14px 12px 14px 20px; border-radius: 20px; background: var(--surface-2); box-shadow: 0 0 60px -10px var(--glow), 0 12px 40px rgb(0 0 0 / .35); opacity: 0; pointer-events: none; transition: opacity .4s; }
+.ask-motion.on { opacity: 1; pointer-events: auto; }
+.ask-motion .star { flex: none; width: 24px; height: 24px; }
+.ask-motion p { color: var(--text-2); font-size: 14px; line-height: 1.4; }
+.ask-motion b { display: block; color: var(--text); font-size: 16px; font-weight: 600; }
+.ask-motion .button { flex: none; min-height: 40px; padding: 0 18px; font-size: 15px; }
+.ask-motion .close { position: relative; flex: none; width: 36px; height: 36px; border-radius: 12px; }
+.ask-motion .close:hover { background: color-mix(in oklab, var(--surface-2), var(--text) 10%); }
+.ask-motion .close::before, .ask-motion .close::after { content: ''; position: absolute; left: 11px; top: 17px; width: 14px; height: 2px; border-radius: 1px; background: var(--text-2); rotate: 45deg; }
+.ask-motion .close::after { rotate: -45deg; }
+@media (max-width: 600px) { .ask-motion { left: 16px; right: 16px; bottom: 16px; gap: 12px; padding-left: 16px; } .ask-motion p { flex: 1; } .ask-motion .star { display: none; } }
+.foot button { font-size: 15px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
 .foot button { min-height: 0; line-height: inherit; }
 
 /* ---------- Сеансы и удаление ---------- */

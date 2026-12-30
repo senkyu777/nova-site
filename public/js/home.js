@@ -36,15 +36,39 @@ themes.forEach((b) => b.addEventListener('click', () => {
 
 // ---------- Движение выключено в системе ----------
 
-if (calm.bySystem) {
-  const pick = (text, moving) => Object.assign(document.createElement('button'), { type: 'button', textContent: text, onclick: () => calm.choose(moving) });
-  const note = Object.assign(document.createElement('div'), { className: 'still-note' });
-  note.append(
-    Object.assign(document.createElement('span'), { textContent: t('Animations are off in your system settings, so the page stands still.') }),
-    pick(t('Turn on here'), true), pick(t('Leave it still'), false),
+// Окошко снизу: крестик и кнопки убирают его навсегда, без ответа оно уходит само и приходит не больше трёх раз.
+const SHOWN = 'nova-motion-asked';
+function askMotion() {
+  let times = 3;
+  try {
+    times = Number(localStorage.getItem(SHOWN) ?? 0);
+    if (sessionStorage.getItem(SHOWN)) return;
+    if (times < 3) { localStorage.setItem(SHOWN, String(times + 1)); sessionStorage.setItem(SHOWN, '1'); }
+  } catch { return; }
+  if (times >= 3) return;
+  const el = (tag, props, ...kids) => { const node = Object.assign(document.createElement(tag), props); node.append(...kids); return node; };
+  const box = el('div', { className: 'ask-motion', ariaLabel: t('Animations') });
+  box.setAttribute('role', 'region');
+  let timer = 0;
+  const hide = () => { clearTimeout(timer); box.classList.remove('on'); setTimeout(() => box.remove(), 400); };
+  const never = () => { try { localStorage.setItem(SHOWN, '3'); } catch { /* хранилище закрыто */ } hide(); };
+  const wait = () => { clearTimeout(timer); timer = setTimeout(hide, 15000); };
+  const star = $('.brand .star').cloneNode(true);
+  box.append(
+    star,
+    el('p', {}, el('b', { textContent: t('Bring the page to life?') }), t('Animations are off in your system settings.')),
+    el('button', { type: 'button', className: 'button', textContent: t('Turn on'), onclick: () => calm.choose(true) }),
+    el('button', { type: 'button', className: 'close', ariaLabel: t('Close'), onclick: never }),
   );
-  $('#themes').after(note);
+  // Пока на окошке курсор или фокус, оно не исчезает.
+  for (const name of ['pointerenter', 'focusin']) box.addEventListener(name, () => clearTimeout(timer));
+  for (const name of ['pointerleave', 'focusout']) box.addEventListener(name, wait);
+  box.addEventListener('keydown', (e) => { if (e.key === 'Escape') never(); });
+  document.body.append(box);
+  requestAnimationFrame(() => requestAnimationFrame(() => box.classList.add('on')));
+  wait();
 }
+if (calm.bySystem) setTimeout(askMotion, 1500);
 
 // ---------- Вкладки ----------
 

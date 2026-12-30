@@ -395,9 +395,9 @@ export default {
   "Installing": "Установка",
   "Websites": "Сайты",
   "Didn’t find your answer? <a href=\"https://github.com/senkyu777/nova-browser/issues\">Ask on GitHub</a>.": "Не нашли ответа? <a href=\"https://github.com/senkyu777/nova-browser/issues\">Спросите на GitHub</a>.",
-  "Animations are off in your system settings, so the page stands still.": "В настройках системы выключены анимации, поэтому страница не двигается.",
-  "Turn on here": "Включить здесь",
-  "Leave it still": "Оставить так",
   "Turn animations on": "Включить анимации",
   "Turn animations off": "Выключить анимации",
+  "Animations": "Анимации",
+  "Bring the page to life?": "Оживить страницу?",
+  "Animations are off in your system settings.": "В настройках системы анимации выключены.",
 };
