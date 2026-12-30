@@ -1,6 +1,6 @@
 import './lang.js';
 import { reveal } from './motion.js';
-import { dateOf, github, notesLang, readNotes, versionOf } from './releases.js';
+import { dateOf, github, kindOf, notesLang, readNotes, versionOf } from './releases.js';
 
 const list = document.getElementById('releases');
 const el = (tag, props = {}, ...kids) => {
@@ -14,8 +14,8 @@ function article(version, release) {
   return el('article', { className: 'release', id: `v${version}` }, star,
     el('h2', { textContent: version }), el('time', { dateTime: release.published_at.slice(0, 10), textContent: dateOf(release) }),
     ...readNotes(release.body).flatMap(({ title, items, notes }) => [
-      ...(title ? [el('h3', { lang: notesLang, textContent: title })] : []),
-      ...(items.length ? [el('ul', { lang: notesLang }, ...items.map((text) => el('li', { textContent: text })))] : []),
+      ...(title ? [el('h3', { className: kindOf(title), lang: notesLang, textContent: title })] : []),
+      ...(items.length ? [el('ul', { className: kindOf(title), lang: notesLang }, ...items.map((text) => el('li', { textContent: text })))] : []),
       ...notes.map((text) => el('p', { lang: notesLang, textContent: text })),
     ]));
 }

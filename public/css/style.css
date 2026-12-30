@@ -477,6 +477,17 @@ section:not([data-way='straight']) .way.straight .light, section:not([data-way='
 .release time { color: var(--text-2); font-size: 15px; }
 .release h3 { margin-top: 20px; font: inherit; font-weight: 600; }
 .prose .release ul { margin-top: 6px; }
+/* Свечение разделов не обрезается по краю текста. */
+.prose:has(.releases) { overflow-x: visible; }
+/* Новое синее, убранное красное, исправленное жёлтое, в любой теме. */
+:root { --new: #5c9dff; --gone: #ff6b70; --fixed: #ffcb52; }
+[data-theme='light']:root { --new: #1d5fd6; --gone: #c42c39; --fixed: #8a5c00; }
+.release .new { --kind: var(--new); } .release .gone { --kind: var(--gone); } .release .fixed { --kind: var(--fixed); }
+.release h3:is(.new, .gone, .fixed) { display: flex; align-items: center; gap: 10px; margin-top: 28px; color: var(--kind); }
+.release h3:is(.new, .gone, .fixed)::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: currentColor; box-shadow: 0 0 14px 3px color-mix(in oklab, var(--kind) 70%, transparent); }
+.prose .release ul:is(.new, .gone, .fixed) { margin-top: 12px; padding: 18px 22px 18px 40px; border-radius: 20px; background: radial-gradient(ellipse at 0 0, color-mix(in oklab, var(--kind) 17%, transparent), transparent 65%), color-mix(in oklab, var(--kind) 6%, var(--surface)); box-shadow: 0 0 54px -20px var(--kind); }
+.release ul:is(.new, .gone, .fixed) li::marker { color: var(--kind); }
+@media (max-width: 600px) { .release { padding-left: 32px; } .prose .release ul:is(.new, .gone, .fixed) { padding: 16px 16px 16px 32px; } }
 
 /* ---------- Аватарка с меню в шапке ---------- */
 .top nav { align-items: center; }

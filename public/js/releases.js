@@ -14,6 +14,9 @@ export const dateOf = (release) => new Date(release.published_at).toLocaleDateSt
 /** Описания на GitHub написаны по-русски: на английской странице это нужно знать программам чтения с экрана. */
 export const notesLang = lang === 'ru' ? '' : 'ru';
 
+/** Вид раздела по заголовку: от него зависит цвет. У прочих разделов цвета нет. */
+export const kindOf = (title) => (/^(нов|добав)/i.test(title) ? 'new' : /^(убра|удал)/i.test(title) ? 'gone' : /^исправ/i.test(title) ? 'fixed' : '');
+
 /** Разделы описания: [{ title, items, notes }]. Повторяющаяся приписка про подпись Windows не нужна. */
 export function readNotes(body) {
   const parts = [{ title: '', items: [], notes: [] }];
