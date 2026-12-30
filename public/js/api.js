@@ -1,46 +1,73 @@
 import { API } from './config.js';
+import { lang, t } from './lang.js';
 
 const TEXTS = {
-  invalid_credentials: 'Неверная почта или пароль',
-  email_not_confirmed: 'Сначала подтвердите почту по ссылке из письма',
-  user_already_exists: 'Аккаунт с этой почтой уже есть. Войдите в него',
-  email_address_invalid: 'Проверьте адрес почты',
-  same_password: 'Новый пароль совпадает со старым',
-  over_request_rate_limit: 'Слишком много попыток. Подождите 15 минут',
-  over_email_send_rate_limit: 'Письма отправлялись слишком часто. Попробуйте через час',
-  mail_disabled: 'Письма на сервере пока не настроены',
-  code_wrong: 'Код не подошёл. Проверьте цифры в письме',
-  code_expired: 'Код устарел. Запросите новый',
-  nick_long: 'Ник не длиннее 32 символов',
-  bad_picture: 'Подойдёт PNG, JPEG или WebP',
-  last_login: 'Это единственный способ войти. Сначала задайте пароль',
-  identity_taken: 'Этот профиль уже привязан к другому аккаунту Nova',
-  flow_state_not_found: 'Вход устарел. Попробуйте ещё раз',
-  provider_email_needs_verification: 'Сервис не подтвердил вашу почту',
-  access_denied: 'Вход отменён',
+  invalid_credentials: t('Wrong email or password'),
+  email_not_confirmed: t('First confirm your email with the link we sent you'),
+  user_already_exists: t('There’s already an account with this email. Sign in to it'),
+  email_address_invalid: t('Check the email address'),
+  same_password: t('The new password is the same as the old one'),
+  over_request_rate_limit: t('Too many attempts. Wait 15 minutes'),
+  over_email_send_rate_limit: t('Too many emails were sent. Try again in an hour'),
+  mail_disabled: t('Email isn’t set up on the server yet'),
+  code_wrong: t('That code didn’t work. Check the digits in the email'),
+  code_expired: t('That code has expired. Ask for a new one'),
+  nick_long: t('A nickname can be up to 32 characters'),
+  bad_picture: t('Use a PNG, JPEG or WebP picture'),
+  last_login: t('This is your only way to sign in. Set a password first'),
+  identity_taken: t('This profile is already linked to another Nova account'),
+  flow_state_not_found: t('This sign-in has expired. Try again'),
+  provider_email_needs_verification: t('The service hasn’t confirmed your email'),
+  access_denied: t('Sign-in cancelled'),
 };
 
 export class ApiError extends Error {
   constructor(code, status) {
-    super(TEXTS[code] ?? (status ? 'Сервер ответил ошибкой. Попробуйте ещё раз' : 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз'));
+    super(TEXTS[code] ?? (status ? t('The server returned an error. Try again') : t('Can’t reach the server. Check your internet connection and try again')));
     this.code = code;
     this.status = status;
   }
 }
 
 // Сеанс живёт, пока открыта вкладка: на чужом компьютере он не останется.
+// С галочкой «Запомнить меня» он лежит в localStorage и переживает закрытие браузера.
 const KEY = 'nova-session';
 let session = null;
-try { session = JSON.parse(sessionStorage.getItem(KEY)); } catch { /* повреждённая запись */ }
+let stays = false;
+const read = (store) => {
+  try { return JSON.parse(store().getItem(KEY)); } catch { return null; /* хранилище закрыто или запись повреждена */ }
+};
+session = read(() => sessionStorage);
+if (!session) {
+  session = read(() => localStorage);
+  stays = session !== null;
+}
+/** Хранилище этого сеанса: рядом с ним лежит и профиль для шапки. */
+export const storage = () => (stays ? localStorage : sessionStorage);
 export const signedIn = () => session !== null;
-export function keep(s) {
+/** remember не указан: сеанс продолжается там же, где лежал. */
+export function keep(s, remember = stays) {
   session = s && { access: s.access_token, refresh: s.refresh_token };
   try {
-    if (session) sessionStorage.setItem(KEY, JSON.stringify(session));
-    else sessionStorage.removeItem(KEY);
+    if (!session || remember !== stays) {
+      sessionStorage.removeItem(KEY);
+      localStorage.removeItem(KEY);
+    }
+    stays = Boolean(session) && remember;
+    if (session) storage().setItem(KEY, JSON.stringify(session));
   } catch { /* вход продержится до обновления страницы */ }
   dispatchEvent(new Event('nova-session'));
 }
+
+// Запомненный сеанс общий для всех вкладок: выход и новый токен приходят из соседней.
+globalThis.addEventListener?.('storage', (e) => {
+  if (!stays || (e.key !== KEY && e.key !== null)) return;
+  session = read(() => localStorage);
+  if (session) return;
+  stays = false;
+  dispatchEvent(new Event('nova-session'));
+  dispatchEvent(new Event('nova-left'));
+});
 
 async function send(method, path, body, token) {
   // Бесплатный сервер засыпает без посетителей, первый ответ может идти около минуты.
@@ -52,7 +79,7 @@ async function send(method, path, body, token) {
       method,
       cache: 'no-store',
       signal: AbortSignal.timeout(100_000),
-      headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body ? { 'content-type': 'application/json' } : {}) },
+      headers: { 'accept-language': lang, ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body ? { 'content-type': 'application/json' } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
     text = await res.text();

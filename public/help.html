@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nova help</title>
+<meta name="description" content="Short answers about installing Nova, broken sites and your account.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/theme.js"></script>
+<script type="module" src="js/help.js"></script>
+<script type="module" src="js/header.js"></script>
+</head>
+<body>
+<header class="top"><a class="brand" href="./"><svg class="star" viewBox="-100 -100 200 200" aria-hidden="true"><path d="M0-100Q10.7-10.7 100 0 10.7 10.7 0 100-10.7 10.7-100 0-10.7-10.7 0-100Z"/></svg> Nova</a></header>
+<main class="prose help">
+<h1>Help</h1>
+<p>Short answers to common questions. The circles in the pictures show where to click.</p>
+<p>Nova’s interface is in Russian for now, so button names are given in Russian with a translation. The pictures are simplified and translated.</p>
+<h2>Installing</h2>
+<details class="part ask" id="smartscreen">
+<summary><h3>Windows warns me about the installer</h3></summary>
+<div class="answer"><div>
+<p>Nova’s installer has no paid digital signature yet, so Windows doesn’t know who made it. The warning looks the same for any little-known program.</p>
+<ol>
+<li>Make sure you downloaded Nova from this site or from GitHub.</li>
+<li>Press “More info”.</li>
+<li>Press “Run anyway”.</li>
+</ol>
+</div><svg class="shot" viewBox="0 0 360 230" aria-hidden="true"><rect class="w" x="10" y="14" width="340" height="202" rx="18"/><text class="big" x="34" y="56">Windows protected your PC</text><rect class="s" x="34" y="76" width="270" height="8" rx="4"/><rect class="s" x="34" y="92" width="220" height="8" rx="4"/><text class="a" x="34" y="130">More info</text><rect class="a" x="126" y="166" width="200" height="34" rx="9"/><text class="on" x="226" y="188">Run anyway</text><circle class="ping" cx="54" cy="142" r="15"/><circle class="tap" cx="54" cy="142" r="8"/><circle class="ping" cx="312" cy="190" r="15"/><circle class="tap" cx="312" cy="190" r="8"/></svg></div>
+</details>
+<details class="part ask" id="move">
+<summary><h3>How do I bring my bookmarks and passwords from Chrome or Edge?</h3></summary>
+<div class="answer"><div>
+<ol>
+<li>In Nova, open the “⋮” menu and choose «Перенос из Chrome и Edge» (Move from Chrome and Edge).</li>
+<li>Choose your old browser. Nova brings its bookmarks, history and list of extensions.</li>
+<li>For passwords, export a CSV file in your old browser’s password settings and give it to the wizard.</li>
+<li>Let Nova delete that file afterwards: the passwords in it aren’t encrypted.</li>
+</ol>
+<p>Bookmark folders don’t transfer, and you’ll need to sign in to your sites again.</p>
+</div><svg class="shot" viewBox="0 0 360 230" aria-hidden="true"><rect class="w" x="10" y="14" width="340" height="202" rx="18"/><rect class="s" x="24" y="28" width="88" height="22" rx="8"/><rect class="s dim" x="120" y="28" width="70" height="22" rx="8"/><rect class="b" x="24" y="60" width="312" height="30" rx="10"/><path class="i" d="M322 69v.1M322 75v.1M322 81v.1"/><rect class="s" x="150" y="98" width="190" height="102" rx="14"/><rect class="b" x="164" y="112" width="110" height="9" rx="4"/><rect class="a" x="158" y="130" width="174" height="30" rx="8"/><text class="on" x="245" y="150">From Chrome and Edge</text><rect class="b" x="164" y="174" width="90" height="9" rx="4"/><circle class="ping" cx="322" cy="75" r="15"/><circle class="tap" cx="322" cy="75" r="8"/></svg></div>
+</details>
+<details class="part ask" id="update">
+<summary><h3>How do I update Nova?</h3></summary>
+<div class="answer"><div>
+<p>Nova checks for updates itself. When there’s a new version, a dot appears on the “⋮” menu.</p>
+<ol>
+<li>Open the “⋮” menu, then «О браузере» (About).</li>
+<li>Press «Обновить» (Update). You can keep working while it downloads.</li>
+<li>Press «Перезапустить и обновить» (Restart and update). Your tabs will come back.</li>
+</ol>
+</div><svg class="shot" viewBox="0 0 360 230" aria-hidden="true"><rect class="w" x="10" y="14" width="340" height="202" rx="18"/><rect class="s" x="24" y="28" width="88" height="22" rx="8"/><rect class="s dim" x="120" y="28" width="70" height="22" rx="8"/><rect class="b" x="24" y="60" width="312" height="30" rx="10"/><path class="i" d="M322 69v.1M322 75v.1M322 81v.1"/><circle class="dot" cx="331" cy="66" r="5"/><rect class="b" x="60" y="124" width="240" height="10" rx="5"/><rect class="a fill" x="60" y="124" width="240" height="10" rx="5"/><rect class="a" x="110" y="156" width="140" height="34" rx="9"/><text class="on" x="180" y="178">Update</text><circle class="ping" cx="236" cy="180" r="15"/><circle class="tap" cx="236" cy="180" r="8"/></svg></div>
+</details>
+<h2>Websites</h2>
+<details class="part ask" id="broken">
+<summary><h3>A site is broken or looks wrong</h3></summary>
+<div class="answer"><div>
+<p>Sometimes a site doesn’t work without its ads or third-party cookies. You can loosen protection for that site only.</p>
+<ol>
+<li>Click the shield in the address bar.</li>
+<li>Turn off «Реклама и трекеры» (Ads and trackers) and check the site.</li>
+<li>If that didn’t help, turn it back on and try «Сторонние cookie» (Third-party cookies).</li>
+</ol>
+<p>Loosen protection only on sites you trust.</p>
+</div><svg class="shot" viewBox="0 0 360 230" aria-hidden="true"><rect class="w" x="10" y="14" width="340" height="202" rx="18"/><rect class="s" x="24" y="28" width="88" height="22" rx="8"/><rect class="s dim" x="120" y="28" width="70" height="22" rx="8"/><rect class="b" x="24" y="60" width="312" height="30" rx="10"/><path class="a" d="M44 66l9 4v7c0 5-4 8-9 10-5-2-9-5-9-10v-7z"/><rect class="s" x="24" y="98" width="220" height="104" rx="14"/><text x="40" y="126">Ads and trackers</text><rect class="b" x="196" y="114" width="34" height="18" rx="9"/><circle class="t" cx="205" cy="123" r="6"/><text x="40" y="156">Pop-ups</text><rect class="a" x="196" y="144" width="34" height="18" rx="9"/><circle class="t" cx="221" cy="153" r="6"/><text x="40" y="186">Third-party cookies</text><rect class="a" x="196" y="174" width="34" height="18" rx="9"/><circle class="t" cx="221" cy="183" r="6"/><circle class="ping" cx="222" cy="130" r="15"/><circle class="tap" cx="222" cy="130" r="8"/></svg></div>
+</details>
+<details class="part ask" id="google">
+<summary><h3>Google says the browser may not be secure</h3></summary>
+<div class="answer"><div>
+<p>Google decides this itself, and Nova doesn’t pretend to be another browser to get past the check. Update Nova to the latest version and try again: signing in to Google was fixed in version 1.5.3.</p>
+</div></div>
+</details>
+<details class="part ask" id="extensions">
+<summary><h3>An extension doesn’t work</h3></summary>
+<div class="answer"><div>
+<p>Nova supports only part of what Chrome extensions can do. Before installing, it shows what won’t work. Extensions that block ads have no effect, but Nova blocks ads by itself.</p>
+</div></div>
+</details>
+<h2>Account</h2>
+<details class="part ask" id="recovery">
+<summary><h3>Where should I keep the recovery key?</h3></summary>
+<div class="answer"><div>
+<p>Nova shows it once, after you first sign in. It opens your cloud data if you forget your password.</p>
+<ol>
+<li>Save the key to a file or write it down on paper.</li>
+<li>Keep it away from this computer: on a USB stick or with your documents.</li>
+<li>Don’t send it to anyone. We never ask for it by email or chat.</li>
+</ol>
+<p>Lost the key but still signed in to Nova? Create a new one in «Настройки» (Settings), «Аккаунт» (Account). The old one will stop working.</p>
+</div><svg class="shot" viewBox="0 0 360 230" aria-hidden="true"><rect class="w" x="10" y="14" width="340" height="202" rx="18"/><text class="big" x="34" y="58">Recovery key</text><rect class="b" x="34" y="78" width="292" height="52" rx="12"/><g class="code"><rect x="50" y="98" width="46" height="12" rx="6"/><rect x="106" y="98" width="46" height="12" rx="6"/><rect x="162" y="98" width="46" height="12" rx="6"/><rect x="218" y="98" width="46" height="12" rx="6"/><rect x="274" y="98" width="36" height="12" rx="6"/></g><path class="i" d="M180 146v26m-12-11 12 12 12-12"/><rect class="s" x="120" y="182" width="120" height="20" rx="8"/></svg></div>
+</details>
+<details class="part ask" id="password">
+<summary><h3>I forgot my password</h3></summary>
+<div class="answer"><div>
+<p>On the <a href="account.html">sign-in page</a>, choose “Forgot your password?” and we’ll send you a link. You’ll need the recovery key to keep your cloud data. Without it, you can start the cloud again from a computer where you’re signed in to Nova.</p>
+</div></div>
+</details>
+<details class="part ask" id="letter">
+<summary><h3>I got an email about a new sign-in</h3></summary>
+<div class="answer"><div>
+<p>We send it when someone signs in from a device or country we haven’t seen in your account. If it was you, there’s nothing to do.</p>
+<p>If it wasn’t you, open <a href="account.html#account">Sessions</a> and close that session. Then change your password and turn on two-step sign-in under Protection.</p>
+</div></div>
+</details>
+<details class="part ask" id="mail">
+<summary><h3>The email with the code hasn’t arrived</h3></summary>
+<div class="answer"><div>
+<p>Check your spam folder and wait a couple of minutes. A code works for 10 minutes. If you ask for too many emails in a row, the server makes you wait an hour.</p>
+</div></div>
+</details>
+<p>Didn’t find your answer? <a href="https://github.com/senkyu777/nova-browser/issues">Ask on GitHub</a>.</p>
+</main>
+<footer class="foot">
+  <span>Nova, a browser for Windows</span>
+  <a href="https://github.com/senkyu777/nova-browser">Code on GitHub</a>
+  <a href="help.html">Help</a>
+  <a href="updates.html">Updates</a>
+  <a href="privacy.html">What data is stored</a>
+</footer>
+</body>
+</html>

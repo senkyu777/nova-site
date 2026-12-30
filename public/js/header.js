@@ -1,13 +1,14 @@
 // Аватарка с меню в шапке. Пока человек не вошёл, на её месте обычная ссылка «Аккаунт».
-import { keep, mine, signedIn } from './api.js';
+import { keep, mine, signedIn, storage } from './api.js';
+import { LANGS, lang, setLang, t } from './lang.js';
 import { calm, wave } from './motion.js';
 import { hideEmail } from './secret.js';
 
 const KEY = 'nova-me';
-const THEMES = { dark: 'Тёмная', light: 'Светлая', space: 'Космос', sunset: 'Закат', forest: 'Лес', ocean: 'Океан' };
+const THEMES = { dark: t('Dark'), light: t('Light'), space: t('Space'), sunset: t('Sunset'), forest: t('Forest'), ocean: t('Ocean') };
 const root = document.documentElement;
 const top = document.querySelector('.top');
-const nav = top.querySelector('nav') ?? top.appendChild(Object.assign(document.createElement('nav'), { ariaLabel: 'Аккаунт' }));
+const nav = top.querySelector('nav') ?? top.appendChild(Object.assign(document.createElement('nav'), { ariaLabel: t('Account') }));
 const enter = nav.querySelector('[href="account.html"]');
 const onAccountPage = document.getElementById('card') !== null;
 
@@ -31,20 +32,33 @@ const item = (text, href) => el('a', { href, textContent: text, onclick: () => o
 const swatches = el('div', { className: 'swatches' }, ...Object.entries(THEMES).map(([id, text]) => {
   const dot = el('i');
   dot.dataset.theme = id;
-  const b = el('button', { type: 'button', title: text, ariaLabel: `Тема: ${text}`, onclick: () => pickTheme(b, id) }, dot);
+  const b = el('button', { type: 'button', title: text, ariaLabel: t('Theme: {0}', text), onclick: () => pickTheme(b, id) }, dot);
   b.dataset.id = id;
   return b;
 }));
-const leave = el('button', { type: 'button', className: 'leave', textContent: 'Выйти', onclick: signOut });
+const leave = el('button', { type: 'button', className: 'leave', textContent: t('Sign out'), onclick: signOut });
 const menu = el('div', { className: 'menu', id: 'account-menu', hidden: true },
   el('p', {}, title, email),
-  item('Настройки аккаунта', 'account.html'),
-  item('Мои данные', 'account.html#data'),
-  item('Защита', 'account.html#safety'),
+  item(t('Account settings'), 'account.html'),
+  item(t('My data'), 'account.html#data'),
+  item(t('Protection'), 'account.html#safety'),
   swatches, leave);
 button.setAttribute('aria-controls', menu.id);
 const box = el('div', { className: 'account', hidden: true }, button, menu);
 nav.append(box);
+
+/** Кнопки выбора языка. Они есть в шапке каждой страницы и в кабинете. */
+export function langButtons(short = false) {
+  const group = el('div', { className: short ? 'langs' : 'choice', role: 'group', ariaLabel: t('Site language') });
+  group.append(...Object.entries(LANGS).map(([id, name]) => {
+    const b = el('button', { type: 'button', lang: id, title: name, textContent: short ? id.toUpperCase() : name, onclick: () => setLang(id) });
+    if (short) b.setAttribute('aria-label', name);
+    b.setAttribute('aria-pressed', String(id === lang));
+    return b;
+  }));
+  return group;
+}
+nav.append(langButtons(true));
 
 function open(yes) {
   button.setAttribute('aria-expanded', String(yes));
@@ -89,28 +103,28 @@ async function signOut() {
 
 /** Запоминает профиль до закрытия вкладки, чтобы шапка не ждала сервер. */
 export function remember(me) {
-  try { sessionStorage.setItem(KEY, JSON.stringify(me)); } catch { /* покажем без запоминания */ }
+  try { storage().setItem(KEY, JSON.stringify(me)); } catch { /* покажем без запоминания */ }
   draw(me);
 }
 function draw(me) {
   drawFace(face, me);
-  name.textContent = title.textContent = me.nick || 'Аккаунт';
+  name.textContent = title.textContent = me.nick || t('Account');
   email.textContent = hideEmail(me.email);
-  button.setAttribute('aria-label', `Аккаунт: ${name.textContent}`);
+  button.setAttribute('aria-label', t('Account: {0}', name.textContent));
   box.hidden = false;
   if (enter) enter.hidden = true;
 }
 
 addEventListener('nova-session', () => {
   if (signedIn()) return;
-  try { sessionStorage.removeItem(KEY); } catch { /* хранилище закрыто */ }
+  try { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); } catch { /* хранилище закрыто */ }
   box.hidden = true;
   if (enter) enter.hidden = false;
 });
 
 if (signedIn()) {
   let me = null;
-  try { me = JSON.parse(sessionStorage.getItem(KEY)); } catch { /* повреждённая запись */ }
+  try { me = JSON.parse(storage().getItem(KEY)); } catch { /* повреждённая запись */ }
   if (me) draw(me);
   // Страница аккаунта загружает профиль сама и передаёт его сюда.
   else if (!onAccountPage) {

@@ -60,16 +60,17 @@ test('удаление: пароль, код из письма, неделя и 
 });
 
 test('шифр, страна и устройство', () => {
-  const one = createSealer('ключ');
+  const one = createSealer(['ключ']);
   const text = one.seal({ ip: '1.2.3.4' }, 'сеанс');
-  assert.deepEqual(createSealer('ключ').open(text, 'сеанс'), { ip: '1.2.3.4' });
+  assert.deepEqual(createSealer(['ключ']).open(text, 'сеанс'), { ip: '1.2.3.4' });
   assert.equal(one.open(text, 'другой'), null);
-  assert.equal(createSealer('другой').open(text, 'сеанс'), null);
+  assert.equal(createSealer(['другой']).open(text, 'сеанс'), null);
+  assert.deepEqual(createSealer(['новый', 'ключ']).open(text, 'сеанс'), { ip: '1.2.3.4' }, 'после смены ключа старое читается');
   assert.equal(countryOf('8.8.8.8'), 'US');
   assert.equal(countryOf('127.0.0.1'), '');
   assert.equal(countryOf('мусор'), '');
   const agent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140 Safari/537.36';
   assert.equal(deviceOf({ 'user-agent': `${agent} Edg/140` }), 'Edge, Windows');
-  assert.equal(deviceOf({ 'user-agent': agent, apikey: 'k' }), 'Браузер Nova, Windows');
-  assert.equal(deviceOf({}), 'Неизвестная программа');
+  assert.equal(deviceOf({ 'user-agent': agent, apikey: 'k' }), 'Nova browser, Windows');
+  assert.equal(deviceOf({}), 'Unknown app');
 });

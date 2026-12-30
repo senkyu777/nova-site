@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Какие данные хранит Nova</title>
+<title>What data Nova stores</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/style.css">
 <script src="js/theme.js"></script>
@@ -12,30 +12,31 @@
 <body>
 <header class="top"><a class="brand" href="./"><svg class="star" viewBox="-100 -100 200 200" aria-hidden="true"><path d="M0-100Q10.7-10.7 100 0 10.7 10.7 0 100-10.7 10.7-100 0-10.7-10.7 0-100Z"/></svg> Nova</a></header>
 <main class="prose">
-<h1>Какие данные хранит Nova</h1>
-<p>Аккаунт необязателен. Без него браузер ничего не отправляет на этот сервер.</p>
-<h2>Что видит сервер, если аккаунт есть</h2>
+<h1>What data Nova stores</h1>
+<p>An account is optional. Without one, the browser sends nothing to this server.</p>
+<h2>What the server sees if you have an account</h2>
 <ul>
-<li>Почту и дату регистрации, а также ник и аватарку, если вы их добавили. Они не зашифрованы.</li>
-<li>Если вы вошли через Google или Apple: номер вашего профиля в этом сервисе, почту, а из Google ещё имя и фото. Пароль от него, письма и контакты Nova не получает.</li>
-<li>Хеш ключа, полученного из пароля. Сам пароль не приходит и не хранится.</li>
-<li>Зашифрованные записи: закладки, историю, настройки, темы, пароли и список расширений. Видны только вид записи, размер и время изменения.</li>
-<li>Сеансы: программу и систему, IP-адрес, страну, время входа и последней связи. В базе они зашифрованы, ключ хранится отдельно на сервере. Вы видите их в кабинете, запись исчезает вместе с сеансом.</li>
+<li>Your email address. It is encrypted in the database, but the server can decrypt it to send you emails. The date you signed up, and your nickname and picture if you added them. These are not encrypted.</li>
+<li>If you signed in with Google or Apple: your profile number in that service and your email address, plus your name and photo from Google. Nova doesn’t get your password there, your messages or your contacts.</li>
+<li>A hash of the key made from your password. The password itself is never sent or stored.</li>
+<li>Encrypted entries: bookmarks, history, settings, themes, passwords and your list of extensions. Only the kind of entry, its size and when it changed are visible.</li>
+<li>Sessions: the app and system, IP address, country, and the time of sign-in and last contact. They are encrypted in the database, and the key is kept separately on the server. You can see them in your account, and each record disappears with its session. To notice sign-ins from new devices, the server also keeps coded marks that don’t reveal the device or country.</li>
 </ul>
-<h2>Чего сервер не видит</h2>
-<p>Содержимого записей. Они шифруются на вашем компьютере (AES-256-GCM), ключ остаётся у вас.</p>
-<h2>IP-адрес</h2>
-<p>Адрес, с которого вы вошли, хранится зашифрованным, пока открыт сеанс. Страну сервер находит по своей копии справочника и никому адрес не отправляет. Ещё адрес несколько минут держится в памяти, чтобы останавливать подбор паролей. Если включён двухэтапный вход, в базе до 10 минут лежит его отпечаток, чтобы разрешить вход только из вашей сети. Компании, у которых размещены сайт и база, могут вести свои журналы.</p>
-<h2>На этом сайте</h2>
-<p>Нет рекламы, счётчиков и cookie. В браузере сохраняется выбранная тема, а вход в аккаунт действует, пока открыта вкладка. Письма с кодами отправляет сервис Brevo, он видит вашу почту. Номер последней версии страница узнаёт у GitHub.</p>
-<h2>Как удалить</h2>
-<p>В <a href="account.html">аккаунте</a> нажмите «Удалить аккаунт». Понадобятся пароль и код из письма, если они у вас есть. Неделю аккаунт ещё можно вернуть, потом почта, профиль и все записи стираются. Данные на вашем компьютере остаются.</p>
+<h2>What the server can’t see</h2>
+<p>What’s inside your entries. They are encrypted on your computer (AES-256-GCM), and you keep the key.</p>
+<h2>IP address</h2>
+<p>The address you signed in from is stored encrypted while the session is open. The server finds the country using its own copy of a directory and doesn’t send the address to anyone. The address is also kept in memory for up to an hour to stop password guessing. If two-step sign-in is on, a fingerprint of the address stays in the database for up to 10 minutes, so that only your network is allowed in. The companies that host the site and the database may keep their own logs.</p>
+<h2>On this site</h2>
+<p>No ads, no analytics, no cookies. Your theme and language are saved in the browser. You stay signed in while the tab is open, or for up to 90 days since your last visit if you ticked “Remember me”. Emails are sent by Brevo, which sees your email address. The page asks GitHub for the latest version number.</p>
+<h2>How to delete it</h2>
+<p>In <a href="account.html">your account</a>, choose “Delete account”. You’ll need your password, if you have one, and a code from an email. You can still get the account back for a week, then your email address, profile and all entries are erased. The data on your computer stays.</p>
 </main>
 <footer class="foot">
-  <span>Nova, браузер для Windows</span>
-  <a href="https://github.com/senkyu777/nova-browser">Код на GitHub</a>
-  <a href="updates.html">Обновления</a>
-  <a href="privacy.html">Какие данные хранятся</a>
+  <span>Nova, a browser for Windows</span>
+  <a href="https://github.com/senkyu777/nova-browser">Code on GitHub</a>
+  <a href="help.html">Help</a>
+  <a href="updates.html">Updates</a>
+  <a href="privacy.html">What data is stored</a>
 </footer>
 </body>
 </html>

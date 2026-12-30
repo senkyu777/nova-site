@@ -20,6 +20,9 @@ services:
         sync: false
       - key: TURSO_AUTH_TOKEN
         sync: false
+      # Ключ для почты в базе, от 32 символов. Потерять или сменить его нельзя: сервер не запустится.
+      - key: DATA_KEY
+        sync: false
       - key: BREVO_API_KEY
         sync: false
       - key: MAIL_FROM

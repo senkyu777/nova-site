@@ -1,5 +1,6 @@
+import { t } from './lang.js';
 import { RELEASES } from './config.js';
-import { dateOf, github, readNotes, versionOf } from './releases.js';
+import { dateOf, github, notesLang, readNotes, versionOf } from './releases.js';
 import { seal } from './crypto.js';
 import { Contour } from './contour.js';
 import { calm, flash, follow, pauseAway, reveal, scramble, shine, slider, spotlight, wake, wave } from './motion.js';
@@ -36,7 +37,7 @@ themes.forEach((b) => b.addEventListener('click', () => {
 // ---------- Вкладки ----------
 
 const tabs = $$('.tab');
-const places = ['ночной-эфир.пример', 'nova://home', 'статья.пример'];
+const places = [t('night-radio.example'), 'nova://home', t('article.example')];
 function open(i) {
   tabs.forEach((t, n) => {
     t.setAttribute('aria-selected', String(n === i));
@@ -78,7 +79,7 @@ function draw() {
 play.addEventListener('click', async () => {
   await music.toggle();
   play.setAttribute('aria-pressed', String(music.playing));
-  play.setAttribute('aria-label', music.playing ? 'Остановить музыку' : 'Включить музыку');
+  play.setAttribute('aria-label', music.playing ? t('Stop music') : t('Play music'));
   frame ||= requestAnimationFrame(draw);
 });
 const styles = $$('#styles button');
@@ -91,13 +92,13 @@ styles.forEach((b) => b.addEventListener('click', () => {
 
 // Название, пояснение и три уровня: строгий, обычный, минимальный.
 const RULES = [
-  ['Блокировка рекламы и трекеров', 'Баннеры и счётчики, которые следят за вами с сайта на сайт, просто не загружаются. Списки обновляются раз в сутки.', 1, 1, 0],
-  ['Предупреждения об опасных сайтах', 'Если сайт замечен в обмане, Nova остановит вас до входа. В Google уходит только кусочек хеша, а не адрес. Для этого нужен свой ключ Google.', 1, 1, 1],
-  ['Переход на HTTPS', 'Если у сайта есть шифрованная версия, откроется она. Соседи по Wi-Fi не увидят, что вы там читаете и пишете.', 1, 1, 1],
-  ['Запрос доступа к камере и микрофону', 'Сайт не увидит вас, не услышит и не узнает, где вы, пока вы сами не разрешите.', 1, 1, 1],
-  ['Блокировка всплывающих окон', 'Сайт не откроет новое окно сам, пока вы ни на что не нажали.', 1, 1, 0],
-  ['Блокировка сторонних cookie', 'Чужим сервисам на странице труднее узнавать вас на разных сайтах. Иногда из-за этого ломается вход, поэтому на обычном уровне блокировка выключена.', 1, 0, 0],
-  ['Вопрос перед открытием сайта без HTTPS', 'Nova спросит, открывать ли сайт, где всё передаётся без шифрования.', 1, 0, 0],
+  [t('Blocks ads and trackers'), t('Banners and trackers that follow you from site to site simply don’t load. The lists update once a day.'), 1, 1, 0],
+  [t('Warns about dangerous sites'), t('If a site is known for scams, Nova stops you before you enter. Google gets only a small piece of a hash, not the address. You need your own Google key for this.'), 1, 1, 1],
+  [t('Switches to HTTPS'), t('If a site has an encrypted version, that one opens. People on the same Wi-Fi can’t see what you read or write there.'), 1, 1, 1],
+  [t('Asks before using your camera and microphone'), t('A site can’t see you, hear you or find out where you are until you allow it.'), 1, 1, 1],
+  [t('Blocks pop-ups'), t('A site can’t open a new window on its own until you click something.'), 1, 1, 0],
+  [t('Blocks third-party cookies'), t('Outside services on a page find it harder to recognise you across sites. This sometimes breaks signing in, so it’s off on the standard level.'), 1, 0, 0],
+  [t('Asks before opening a site without HTTPS'), t('Nova asks whether to open a site where everything is sent unencrypted.'), 1, 0, 0],
 ];
 const levels = $$('#levels button');
 const list = $('#rules');
@@ -121,13 +122,14 @@ function level(n, first = false) {
     const on = RULES[i][n + 2] === 1;
     if (on && !first && li.classList.contains('no')) flash(li, lit++ * 90);
     li.classList.toggle('no', !on);
-    hint.textContent = on ? ': включено' : ': выключено';
+    hint.textContent = on ? t(': on') : t(': off');
   });
-  $('#sum').textContent = `Включено ${RULES.filter((r) => r[n + 2]).length} из ${RULES.length}. ${[
-    'Самый закрытый уровень: некоторые сайты придётся добавить в исключения.',
-    'Подходит почти всем: реклама исчезает, сайты работают.',
-    'Реклама остаётся, зато сайты точно ничего не заметят.',
-  ][n]}`;
+  const about = [
+    t('The tightest level: you’ll need to add some sites to the exceptions.'),
+    t('Right for almost everyone: ads disappear and sites work.'),
+    t('Ads stay, but nothing gets in the way of a site.'),
+  ][n];
+  $('#sum').textContent = `${t('{0} of {1} on.', RULES.filter((r) => r[n + 2]).length, RULES.length)} ${about}`;
 }
 levels.forEach((b, i) => b.addEventListener('click', () => level(i)));
 level(1, true);
@@ -135,8 +137,8 @@ level(1, true);
 // ---------- Дороги вкладки ----------
 
 const WAYS = {
-  straight: 'Обычно её хватает: быстро и без остановок. Но бывает, что она обрывается на полпути, и сайт тут ни при чём.',
-  tunnel: 'Одна вкладка уходит в свой туннель и выходит в другой стране. Ключ от туннеля ваш, Nova его только хранит. Если он оборвётся, вкладка подождёт, а не выскочит наружу.',
+  straight: t('Usually this is enough: fast and without stops. But sometimes the road ends halfway, and it isn’t the site’s fault.'),
+  tunnel: t('One tab goes into its own tunnel and comes out in another country. The key to the tunnel is yours, Nova only keeps it. If the tunnel breaks, the tab waits instead of slipping outside.'),
   stars: $('#about').textContent,
 };
 const ways = $$('#way button');
@@ -155,7 +157,7 @@ async function encrypt() {
   const text = await seal(key, JSON.stringify({ k: '1', v: $('#plain').value }), 'demo');
   if (mine !== turn) return;
   scramble($('#sealed'), text);
-  $('#parcel').textContent = $('#plain').value || 'Пусто';
+  $('#parcel').textContent = $('#plain').value || t('Empty');
   $('#parcel-sealed').textContent = text;
 }
 $('#plain').addEventListener('input', encrypt);
@@ -185,13 +187,13 @@ try {
   const file = release.assets?.find((a) => /^Nova-Setup-[\d.]+\.exe$/.test(a.name));
   if (file?.browser_download_url.startsWith(`https://github.com/${RELEASES}/releases/download/`)) {
     $$('[data-download]').forEach((a) => (a.href = file.browser_download_url));
-    $('[data-version]').textContent = `Версия ${versionOf(release)}, ${Math.round(file.size / 2 ** 20)} МБ`;
+    $('[data-version]').textContent = t('Version {0}, {1} MB', versionOf(release), Math.round(file.size / 2 ** 20));
   }
   // У маленьких выпусков с исправлениями новостей мало, для них на странице остаётся прошлый большой.
   const items = readNotes(release.body).filter((p) => /^новое/i.test(p.title)).flatMap((p) => p.items).slice(0, 4);
   if (versionOf(release) && items.length > 1) {
-    $('#news-version').textContent = `Версия ${versionOf(release)}`;
+    $('#news-version').textContent = t('Version {0}', versionOf(release));
     $('#news-date').textContent = dateOf(release);
-    $('#news-list').replaceChildren(...items.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
+    $('#news-list').replaceChildren(...items.map((text) => Object.assign(document.createElement('li'), { lang: notesLang, textContent: text })));
   }
 } catch { /* останется ссылка на страницу выпусков */ }

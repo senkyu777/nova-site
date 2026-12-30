@@ -1,3 +1,5 @@
+import { t } from './lang.js';
+
 /** Почта для экрана: по снимку или трансляции её не прочитать. Длина имени тоже не видна. */
 export function hideEmail(email) {
   const at = email.lastIndexOf('@');
@@ -22,8 +24,8 @@ export function secret(value, hidden, what) {
   const draw = () => {
     text.textContent = open ? value : hidden;
     eye.setAttribute('aria-pressed', String(open));
-    eye.title = `${open ? 'Скрыть' : 'Показать'} ${what}`;
-    eye.setAttribute('aria-label', `Показать ${what}`);
+    eye.title = open ? t('Hide {0}', what) : t('Show {0}', what);
+    eye.setAttribute('aria-label', t('Show {0}', what));
   };
   eye.addEventListener('click', () => { open = !open; draw(); });
   draw();
@@ -31,4 +33,4 @@ export function secret(value, hidden, what) {
   return box;
 }
 
-export const secretEmail = (email) => secret(email, hideEmail(email), 'почту');
+export const secretEmail = (email) => secret(email, hideEmail(email), t('email'));

@@ -1,5 +1,6 @@
 // Описания выпусков с GitHub. Их текст вставляется только как текст, разметка из него не выполняется.
 import { RELEASES } from './config.js';
+import { lang, locale } from './lang.js';
 
 export async function github(path) {
   const res = await fetch(`https://api.github.com/repos/${RELEASES}/${path}`, { signal: AbortSignal.timeout(8000) });
@@ -8,7 +9,10 @@ export async function github(path) {
 }
 
 export const versionOf = (release) => /^v(\d+(?:\.\d+){1,3})$/.exec(release?.tag_name)?.[1] ?? null;
-export const dateOf = (release) => new Date(release.published_at).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/\s*г\.$/, '');
+export const dateOf = (release) => new Date(release.published_at).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }).replace(/\s*г\.$/, '');
+
+/** Описания на GitHub написаны по-русски: на английской странице это нужно знать программам чтения с экрана. */
+export const notesLang = lang === 'ru' ? '' : 'ru';
 
 /** Разделы описания: [{ title, items, notes }]. Повторяющаяся приписка про подпись Windows не нужна. */
 export function readNotes(body) {

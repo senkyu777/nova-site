@@ -51,6 +51,9 @@ const SCHEMA = [
 ];
 
 const LATER = [
+  `CREATE TABLE IF NOT EXISTS meta (name TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+  // Метки знакомых устройств: о входе с нового приходит письмо.
+  `CREATE TABLE IF NOT EXISTS known (user_id TEXT NOT NULL, mark TEXT NOT NULL, PRIMARY KEY (user_id, mark))`,
   `CREATE TABLE IF NOT EXISTS avatars (user_id TEXT PRIMARY KEY, data TEXT NOT NULL)`,
   // Google и Apple, привязанные к аккаунту.
   `CREATE TABLE IF NOT EXISTS identities (
@@ -91,6 +94,8 @@ const COLUMNS = [
   'users ADD COLUMN delete_at INTEGER NOT NULL DEFAULT 0',
   // Зашифрованные сведения о входе: устройство, адрес, страна и время.
   "sessions ADD COLUMN info TEXT NOT NULL DEFAULT ''",
+  // Зашифрованная почта. В столбце email тогда лежит её отпечаток.
+  "users ADD COLUMN sealed TEXT NOT NULL DEFAULT ''",
 ];
 
 export async function openDb(url, authToken) {

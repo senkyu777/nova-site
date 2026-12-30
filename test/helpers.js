@@ -7,14 +7,15 @@ import { openDb } from '../server/db.js';
 export const auth = (c) => `Nv1!${c.repeat(43)}`;
 
 /** Настоящий сервер на временной базе. */
-export async function start(t, { withMail = false, providers = {} } = {}) {
+export async function start(t, { withMail = false, providers = {}, dataKey = '' } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'nova-'));
   const db = await openDb(`file:${join(dir, 'test.db')}`);
   const inbox = [];
   const app = await createApp({
     db,
-    mail: withMail ? async (to, subject, text) => void inbox.push({ to, link: /http\S+/.exec(text)?.[0], code: /\b\d{6}\b/.exec(subject)?.[0] }) : null,
+    mail: withMail ? async (to, subject, text) => void inbox.push({ to, subject, text, link: /http\S+/.exec(text)?.[0], code: /\b\d{6}\b/.exec(subject)?.[0] }) : null,
     providers,
+    dataKey,
     siteUrl: 'https://nova.example',
     publicUrl: 'http://127.0.0.1',
   });
@@ -23,10 +24,10 @@ export async function start(t, { withMail = false, providers = {} } = {}) {
     db.close();
     rmSync(dir, { recursive: true, force: true });
   });
-  const call = async (method, url, { token, body } = {}) => {
+  const call = async (method, url, { token, body, headers = {} } = {}) => {
     const res = await app.inject({
       method, url,
-      headers: { ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers },
       ...(body === undefined ? {} : { payload: body }),
     });
     let json = null;

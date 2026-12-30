@@ -10,10 +10,10 @@ const KEY = 'nova-oauth';
 const text = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
 
 /** Уходит на страницу сервиса. Секрет остаётся в этой вкладке: без него вернувшийся код бесполезен. */
-export async function goTo(provider, link) {
+export async function goTo(provider, link, stay) {
   const verifier = text(crypto.getRandomValues(new Uint8Array(32)));
   const challenge = text(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
-  sessionStorage.setItem(KEY, JSON.stringify({ verifier, link }));
+  sessionStorage.setItem(KEY, JSON.stringify({ verifier, link, stay }));
   location.assign(`${API}/auth/v1/authorize?${new URLSearchParams({
     provider, redirect_to: `${location.origin}/account.html`, code_challenge: challenge, code_challenge_method: 's256',
   })}`);

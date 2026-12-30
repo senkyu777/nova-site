@@ -3,7 +3,9 @@ import { fileURLToPath } from 'node:url';
 import Fastify from 'fastify';
 import fastifyStatic from '@fastify/static';
 import { hash, verify } from '@node-rs/argon2';
+import { LETTERS, PAGES, langOf } from './letters.js';
 import { limiter } from './limits.js';
+import { createMails } from './mails.js';
 import { googlePicture, identify, pictureOf } from './providers.js';
 import { countryOf, createSealer, deviceOf } from './visits.js';
 
@@ -46,12 +48,17 @@ const refuse = (status, code, text) => {
   throw new Refusal(status, code, text);
 };
 
-export async function createApp({ db, mail = null, providers = {}, visitKey = '', siteUrl = '', publicUrl = '', trustProxy = false, logger = false }) {
+export async function createApp({ db, mail = null, providers = {}, visitKey = '', dataKey = '', siteUrl = '', publicUrl = '', trustProxy = false, logger = false }) {
   const app = Fastify({ logger, bodyLimit: 64 * 1024 });
+  const mails = createMails(dataKey);
+  await mails.check(db);
+  await mails.upgrade(db);
   const nobody = await hash(secret(), ARGON);
   // Через запятую можно указать несколько своих адресов, первый главный.
   const sites = [...siteUrl.split(','), publicUrl].map((s) => s.trim().replace(/\/$/, '')).filter(Boolean);
   const accountPages = sites.map((s) => `${s}/account.html`);
+  // Ссылка из русского письма открывает русскую страницу.
+  const pageFor = (lang, hash = '') => `${accountPages[0]}${lang === 'ru' ? '?lang=ru' : ''}${hash}`;
   // У вошедших через Google или Apple пароля нет.
   const checkPassword = async (stored, given) => (await verify(stored || nobody, given)) && stored !== '';
 
@@ -61,6 +68,7 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
   const letters = limiter(3, HOUR);
   const lettersFromIp = limiter(15, HOUR);
   const codesSent = limiter(8, HOUR);
+  const visitLetters = limiter(5, DAY);
   const requests = limiter(600, MIN);
 
   // Cloudflare перед Render сам ставит этот заголовок, подделать его снаружи нельзя.
@@ -96,13 +104,13 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
 
   // ---------- Сеансы ----------
 
-  const sealer = createSealer(visitKey);
+  const sealer = createSealer([dataKey, visitKey]);
   const visit = (req, at = Date.now()) => {
     const from = ip(req);
     return { device: deviceOf(req.headers), ip: from, country: countryOf(from), at, seen: Date.now() };
   };
 
-  async function openSession(req, user, recovery = false) {
+  async function openSession(req, user, { recovery = false, proved = false } = {}) {
     const id = randomUUID();
     const [access, refresh] = [secret(), secret()];
     const now = Date.now();
@@ -110,7 +118,18 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
       'INSERT INTO sessions (id, user_id, access, access_until, refresh, refresh_until, recovery_until, info) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       id, user.id, sha(access), now + ACCESS_MS, sha(refresh), now + REFRESH_MS, recovery ? now + HOUR : 0, sealer.seal(visit(req), id),
     );
+    await meet(req, user, proved);
     return tokens(user, access, refresh);
+  }
+  /** Запоминает устройство и страну. О незнакомых пишет хозяину, если вход не подтверждён его же почтой. */
+  async function meet(req, user, proved) {
+    const seen = visit(req);
+    const any = await db.one('SELECT 1 AS yes FROM known WHERE user_id = ? LIMIT 1', user.id);
+    const fresh = await db.run('INSERT INTO known VALUES (?, ?) ON CONFLICT DO NOTHING', user.id, sealer.mark(`${user.id}|${seen.device}|${seen.country}`));
+    if (!mail || !fresh || !any || proved || visitLetters.blocked(user.id)) return;
+    visitLetters.hit(user.id);
+    // Письмо уходит в фоне: вход не ждёт почту и не срывается из-за неё.
+    mail(user.email, ...LETTERS[langOf(req)].visit(seen, pageFor(langOf(req), '#account'))).catch((e) => app.log.error(e));
   }
   const tokens = (user, access_token, refresh_token) => ({
     access_token,
@@ -124,12 +143,12 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
   const signedIn = async (req) => {
     const token = /^Bearer ([\w-]{43})$/.exec(req.headers.authorization ?? '')?.[1];
     const row = token && (await db.one(
-      `SELECT s.id AS session, s.recovery_until, u.id, u.email, u.pass, u.created, u.bytes, u.nick, u.verified, u.twofa, u.delete_at
+      `SELECT s.id AS session, s.recovery_until, u.id, u.email, u.sealed, u.pass, u.created, u.bytes, u.nick, u.verified, u.twofa, u.delete_at
        FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.access = ? AND s.access_until > ?`,
       sha(token), Date.now(),
     ));
     if (!row) refuse(401, 'bad_jwt', 'Войдите в аккаунт');
-    req.me = row;
+    req.me = mails.read(row);
   };
   const mine = { onRequest: signedIn };
 
@@ -159,25 +178,22 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
     lettersFromIp.hit(ip(req));
     const token = secret();
     await db.run('INSERT INTO links VALUES (?, ?, ?, ?, ?, ?)', sha(token), user.id, type, redirect, Date.now() + LINK_MS, pass);
-    const link = `${publicUrl}/auth/v1/verify?token=${token}`;
-    const [subject, text] = type === 'signup'
-      ? ['Подтвердите почту в Nova', `Чтобы закончить регистрацию в Nova, откройте ссылку:\n\n${link}\n\nОна действует час. Если вы не создавали аккаунт, ничего не делайте.`]
-      : ['Новый пароль для Nova', `Чтобы задать новый пароль, откройте ссылку:\n\n${link}\n\nОна действует час. Если вы об этом не просили, ничего не делайте: пароль останется прежним.`];
-    await mail(user.email, subject, text);
+    const lang = langOf(req);
+    const link = `${publicUrl}/auth/v1/verify?token=${token}&lang=${lang}`;
+    await mail(user.email, ...LETTERS[lang][type](link));
   }
 
   // ---------- Коды из писем ----------
 
   /** Отправляет шесть цифр, возвращает номер запроса, к которому они подходят. */
-  async function sendCode(user, purpose) {
+  async function sendCode(req, user, purpose) {
     if (!mail) refuse(400, 'mail_disabled', 'Письма на этом сервере не настроены');
     if (codesSent.blocked(user.id)) refuse(429, 'over_email_send_rate_limit', 'Письма отправлялись слишком часто. Попробуйте через час');
     codesSent.hit(user.id);
     const id = secret();
     const code = String(randomInt(1_000_000)).padStart(6, '0');
     await db.run('INSERT INTO codes (id, user_id, purpose, code, until) VALUES (?, ?, ?, ?, ?)', sha(id), user.id, purpose, sha(id + code), Date.now() + CODE_MS);
-    const what = { login: 'Код для входа в Nova', enable: 'Код, чтобы включить двухэтапный вход в Nova', delete: 'Код, чтобы удалить аккаунт Nova' }[purpose];
-    await mail(user.email, `${code} — код для Nova`, `${what}: ${code}\n\nОн действует 10 минут. Никому его не говорите. Если вы его не просили, смените пароль: его, возможно, узнал кто-то ещё.`);
+    await mail(user.email, ...LETTERS[langOf(req)].code(purpose, code));
     return id;
   }
 
@@ -205,7 +221,8 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
     codesSent.hit(user.id);
     const token = secret();
     await db.run('INSERT INTO links VALUES (?, ?, ?, ?, ?, ?)', sha(token), user.id, 'allow', place, Date.now() + CODE_MS, null);
-    await mail(user.email, 'Разрешить вход в Nova?', `Кто-то ввёл ваш пароль в браузере Nova. Если это вы, откройте ссылку, нажмите «Разрешить», а потом войдите в Nova ещё раз:\n\n${publicUrl}/auth/v1/verify?token=${token}\n\nСсылка действует 10 минут. Если это не вы, ничего не разрешайте и смените пароль.`);
+    const lang = langOf(req);
+    await mail(user.email, ...LETTERS[lang].allow(`${publicUrl}/auth/v1/verify?token=${token}&lang=${lang}`));
     return false;
   }
 
@@ -213,7 +230,7 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
 
   app.get('/auth/v1/settings', async () => ({
     external: { email: true, azure: false, google: Boolean(providers.google), apple: Boolean(providers.apple) },
-    nova: { mail: mail !== null },
+    nova: { mail: mail !== null, sealed: mails.sealed },
   }));
 
   app.post('/auth/v1/signup', async (req) => {
@@ -225,11 +242,11 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
     const pass = await hash(auth, ARGON);
     const user = { id: randomUUID(), email };
     const added = await db.run(
-      'INSERT INTO users (id, email, pass, confirmed, created) VALUES (?, ?, ?, ?, ?) ON CONFLICT (email) DO NOTHING',
-      user.id, email, pass, mail ? 0 : 1, Date.now(),
+      'INSERT INTO users (id, email, sealed, pass, confirmed, created) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (email) DO NOTHING',
+      user.id, mails.index(email), mails.seal(email, user.id), pass, mail ? 0 : 1, Date.now(),
     );
     if (!added) {
-      const old = await db.one('SELECT id, email, confirmed FROM users WHERE email = ?', email);
+      const old = await db.one('SELECT id, confirmed FROM users WHERE email = ?', mails.index(email));
       if (!mail || !old || old.confirmed) refuse(422, 'user_already_exists', 'Аккаунт с этой почтой уже есть');
       user.id = old.id;
     }
@@ -241,10 +258,10 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
   app.post('/auth/v1/token', async (req) => {
     if (req.query.grant_type === 'refresh_token') {
       const refresh = String(req.body?.refresh_token ?? '');
-      const row = await db.one(
-        'SELECT s.id AS session, s.info, u.id, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.refresh = ? AND s.refresh_until > ?',
+      const row = mails.read(await db.one(
+        'SELECT s.id AS session, s.info, u.id, u.email, u.sealed FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.refresh = ? AND s.refresh_until > ?',
         sha(refresh), Date.now(),
-      );
+      ));
       if (!row) refuse(400, 'refresh_token_not_found', 'Сеанс закончился');
       // Токен обновления остаётся прежним: если ответ потеряется, человек не вылетит из аккаунта.
       const access = secret();
@@ -263,23 +280,23 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
     // Считаем до проверки: иначе одновременные запросы обошли бы предел.
     wrongPassword.hit(email);
     wrongFromIp.hit(ip(req));
-    const user = await db.one('SELECT id, email, pass, confirmed, twofa FROM users WHERE email = ?', email);
+    const user = mails.read(await db.one('SELECT id, email, sealed, pass, confirmed, twofa FROM users WHERE email = ?', mails.index(email)));
     // Без аккаунта проверка длится столько же, поэтому по времени ответа его не найти.
     const ok = await checkPassword(user?.pass ?? '', auth);
     if (!user || !ok) refuse(400, 'invalid_credentials', 'Неверная почта или пароль');
     wrongPassword.clear(email);
     if (!user.confirmed) refuse(400, 'email_not_confirmed', 'Сначала подтвердите почту по ссылке из письма');
     if (user.twofa) {
-      if (req.body.code === true) return { mfa: await sendCode(user, 'login') };
+      if (req.body.code === true) return { mfa: await sendCode(req, user, 'login') };
       // Этот ответ Nova уже понимает: «Сначала подтвердите почту по ссылке из письма».
       if (!(await allowed(req, user))) refuse(400, 'email_not_confirmed', 'Разрешите вход по ссылке из письма и войдите ещё раз');
     }
-    return openSession(req, user);
+    return openSession(req, user, { proved: user.twofa === 1 });
   });
 
   app.post('/nova/mfa', async (req) => {
     const id = await useCode(req.body?.id, req.body?.code, 'login');
-    return openSession(req, await db.one('SELECT id, email FROM users WHERE id = ?', id));
+    return openSession(req, mails.read(await db.one('SELECT id, email, sealed FROM users WHERE id = ?', id)), { proved: true });
   });
 
   // ---------- Google и Apple ----------
@@ -290,7 +307,7 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
     const { provider: name, redirect_to: redirect, code_challenge: challenge, code_challenge_method: method } = req.query;
     const provider = Object.hasOwn(providers, String(name)) ? providers[name] : null;
     const ready = provider && cleanRedirect(redirect) === redirect && /^[\w-]{43}$/.test(challenge ?? '') && /^s256$/i.test(method ?? '');
-    if (!ready) return linkPage(reply.code(400), 'Так войти нельзя', provider ? '<p>Вернитесь на сайт Nova и попробуйте ещё раз.</p>' : '<p>Этот способ входа не настроен.</p>');
+    if (!ready) return linkPage(req, reply.code(400), provider ? 'refused' : 'missing');
     const [state, nonce] = [secret(), secret()];
     await db.run('INSERT INTO oauth VALUES (?, ?, ?, ?, ?, ?, NULL)', sha(state), name, nonce, redirect, challenge, Date.now() + CODE_MS);
     const params = new URLSearchParams({ client_id: provider.clientId, redirect_uri: callback, response_type: 'code', state, nonce, ...provider.params });
@@ -302,7 +319,7 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
     const data = req[from] ?? {};
     const row = await db.one('SELECT * FROM oauth WHERE id = ? AND until > ? AND who IS NULL', sha(String(data.state ?? '')), Date.now());
     const fresh = row && Object.hasOwn(providers, row.provider) && (await db.run('DELETE FROM oauth WHERE id = ?', row.id));
-    if (!fresh) return linkPage(reply.code(410), 'Вход устарел', '<p>Вернитесь и попробуйте ещё раз.</p>');
+    if (!fresh) return linkPage(req, reply.code(410), 'stale');
     const back = (params) => reply.redirect(`${row.redirect}?${new URLSearchParams(params)}`, 303);
     if (data.error || typeof data.code !== 'string') return back({ error: 'access_denied' });
     let who;
@@ -330,7 +347,7 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
   const cleanNick = (raw) => String(raw ?? '').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim();
 
   async function attach(userId, who) {
-    const added = await db.run('INSERT INTO identities VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING', who.provider, who.sub, userId, who.email);
+    const added = await db.run('INSERT INTO identities VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING', who.provider, who.sub, userId, mails.sealLinked(who));
     if (!added) return false;
     // Имя и фото берём, только если своих ещё нет.
     await db.run("UPDATE users SET nick = ? WHERE id = ? AND nick = ''", [...cleanNick(who.name)].slice(0, 32).join(''), userId);
@@ -341,11 +358,11 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
 
   /** Аккаунт этого человека, а если его нет, новый. */
   async function personOf(who) {
-    const find = () => db.one('SELECT u.id, u.email FROM identities i JOIN users u ON u.id = i.user_id WHERE i.provider = ? AND i.sub = ?', who.provider, who.sub);
+    const find = async () => mails.read(await db.one('SELECT u.id, u.email, u.sealed FROM identities i JOIN users u ON u.id = i.user_id WHERE i.provider = ? AND i.sub = ?', who.provider, who.sub));
     const known = await find();
     if (known) return known;
     if (!who.email || !EMAIL.test(who.email)) refuse(400, 'provider_email_needs_verification', 'Сервис не подтвердил вашу почту');
-    const old = await db.one('SELECT id, email, confirmed, verified FROM users WHERE email = ?', who.email);
+    const old = mails.read(await db.one('SELECT id, email, sealed, confirmed, verified FROM users WHERE email = ?', mails.index(who.email)));
     if (old?.confirmed) {
       // Почту могли занять чужим паролем. Присоединяемся сами, только если её подтвердили обе стороны.
       if (!old.verified || !who.owner) refuse(422, 'user_already_exists', 'Аккаунт с этой почтой уже есть. Войдите в него по паролю и привяжите сервис в кабинете');
@@ -355,8 +372,8 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
     const user = { id: randomUUID(), email: who.email };
     const [, added] = await db.batch([
       // Регистрация, которую так и не подтвердили, никому не принадлежит.
-      ['DELETE FROM users WHERE email = ? AND confirmed = 0', who.email],
-      ["INSERT INTO users (id, email, pass, confirmed, verified, created) VALUES (?, ?, '', 1, 1, ?) ON CONFLICT (email) DO NOTHING", user.id, user.email, Date.now()],
+      ['DELETE FROM users WHERE email = ? AND confirmed = 0', mails.index(who.email)],
+      ["INSERT INTO users (id, email, sealed, pass, confirmed, verified, created) VALUES (?, ?, ?, '', 1, 1, ?) ON CONFLICT (email) DO NOTHING", user.id, mails.index(user.email), mails.seal(user.email, user.id), Date.now()],
     ]);
     if (!added.rowsAffected || !(await attach(user.id, who))) return (await find()) ?? refuse(409, 'flow_state_not_found', 'Попробуйте ещё раз');
     return user;
@@ -382,7 +399,7 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
   app.post('/auth/v1/recover', async (req) => {
     if (!mail) refuse(400, 'mail_disabled', 'Сброс пароля по почте не настроен на этом сервере');
     const email = cleanEmail(req.body?.email);
-    const user = await db.one('SELECT id, email FROM users WHERE email = ? AND confirmed = 1', email);
+    const user = mails.read(await db.one('SELECT id, email, sealed FROM users WHERE email = ? AND confirmed = 1', mails.index(email)));
     // Есть ли такой аккаунт, не сообщаем. Письмо уходит в фоне: время ответа тоже ничего не выдаёт.
     if (user) sendLink(req, user, 'recovery', cleanRedirect(req.query.redirect_to)).catch((e) => req.log.error(e));
     return {};
@@ -390,7 +407,9 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
 
   // Почтовые программы сами открывают ссылки из писем. Поэтому ссылка только
   // показывает кнопку, а срабатывает нажатие.
-  const linkPage = (reply, title, body, target = '') => {
+  const linkPage = (req, reply, page, target = '') => {
+    const lang = langOf(req);
+    const [title, body] = PAGES[lang][page];
     let origin = '';
     try {
       origin = new URL(target).origin;
@@ -398,34 +417,29 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
     return reply
       .header('content-security-policy', `default-src 'none'; style-src 'unsafe-inline'; form-action 'self' ${origin}; frame-ancestors 'none'; base-uri 'none'`)
       .type('text/html; charset=utf-8')
-      .send(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Nova</title>
+      .send(`<!doctype html><html lang="${lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Nova</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#05070f;color:#e6ebfa;font:18px/1.5 'Segoe UI',system-ui,sans-serif;text-align:center}main{padding:24px;max-width:30em}h1{font-size:26px}button{font:inherit;font-weight:600;border:0;border-radius:14px;padding:14px 26px;background:#6c9dff;color:#05070f;cursor:pointer}</style>
 <main><h1>${title}</h1>${body}</main></html>`);
   };
-  const findLink = (token) => db.one(
-    'SELECT l.type, l.redirect, l.pass, u.id, u.email FROM links l JOIN users u ON u.id = l.user_id WHERE l.token = ? AND l.until > ?',
+  const findLink = async (token) => mails.read(await db.one(
+    'SELECT l.type, l.redirect, l.pass, u.id, u.email, u.sealed FROM links l JOIN users u ON u.id = l.user_id WHERE l.token = ? AND l.until > ?',
     sha(String(token ?? '')), Date.now(),
-  );
-  const deadLink = (reply) => linkPage(reply.code(410), 'Ссылка больше не действует', '<p>Она устарела или уже использована. Запросите новую.</p>');
+  ));
+  const deadLink = (req, reply) => linkPage(req, reply.code(410), 'dead');
 
   app.get('/auth/v1/verify', async (req, reply) => {
     const link = await findLink(req.query.token);
-    if (!link) return deadLink(reply);
-    if (link.type === 'allow') {
-      return linkPage(reply, 'Разрешить вход?', '<p>Кто-то ввёл ваш пароль в браузере Nova. Разрешайте, только если это вы.</p><form method="post"><button>Разрешить</button></form>');
-    }
-    const signup = link.type === 'signup';
-    return linkPage(reply, signup ? 'Подтвердите почту' : 'Новый пароль',
-      `<form method="post"><button>${signup ? 'Подтвердить' : 'Продолжить'}</button></form>`, link.redirect);
+    if (!link) return deadLink(req, reply);
+    return linkPage(req, reply, link.type, link.type === 'allow' ? '' : link.redirect);
   });
   app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string' }, (req, body, done) => done(null, Object.fromEntries(new URLSearchParams(body))));
   app.post('/auth/v1/verify', async (req, reply) => {
     const link = await findLink(req.query.token);
     const used = link && (await db.run('DELETE FROM links WHERE token = ?', sha(String(req.query.token))));
-    if (!used) return deadLink(reply);
+    if (!used) return deadLink(req, reply);
     if (link.type === 'allow') {
       await db.run("INSERT INTO codes (id, user_id, purpose, code, until) VALUES (?, ?, 'allowed', '', ?) ON CONFLICT (id) DO UPDATE SET until = excluded.until", link.redirect, link.id, Date.now() + CODE_MS);
-      return linkPage(reply, 'Вход разрешён', '<p>Вернитесь в Nova и войдите ещё раз в течение 10 минут.</p>');
+      return linkPage(req, reply, 'allowed');
     }
     if (link.type === 'signup') {
       await db.batch([
@@ -438,7 +452,7 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
       ['DELETE FROM identities WHERE user_id = ? AND (SELECT verified FROM users WHERE id = ?) = 0', link.id, link.id],
       ['UPDATE users SET verified = 1 WHERE id = ?', link.id],
     ]);
-    const s = await openSession(req, link, link.type === 'recovery');
+    const s = await openSession(req, link, { recovery: link.type === 'recovery', proved: true });
     const hashPart = new URLSearchParams({ access_token: s.access_token, refresh_token: s.refresh_token, expires_in: String(s.expires_in), type: link.type });
     return reply.redirect(`${link.redirect}#${hashPart}`, 303);
   });
@@ -546,23 +560,24 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
   });
 
   const removeUser = (id) => db.batch([
-    ...['items', 'vault', 'sessions', 'links', 'codes', 'identities', 'avatars'].map((t) => [`DELETE FROM ${t} WHERE user_id = ?`, id]),
+    ...['items', 'vault', 'sessions', 'links', 'codes', 'identities', 'avatars', 'known'].map((t) => [`DELETE FROM ${t} WHERE user_id = ?`, id]),
     ['DELETE FROM users WHERE id = ?', id],
   ]);
-  app.post('/rest/v1/rpc/nova_delete_me', mine, async ({ me }, reply) => {
+  app.post('/rest/v1/rpc/nova_delete_me', mine, async (req, reply) => {
+    const { me } = req;
     // Nova удаляет одной кнопкой, поэтому и здесь остаётся время передумать.
-    await planRemoval(me);
+    await planRemoval(req);
     await db.run('DELETE FROM sessions WHERE user_id = ?', me.id);
     return reply.code(204).send();
   });
 
   /** Аккаунт исчезнет через неделю. Повторная просьба срок не сдвигает. */
-  async function planRemoval(user) {
+  async function planRemoval(req) {
+    const user = req.me;
     const at = user.delete_at || Date.now() + GRACE_MS;
     if (!user.delete_at) {
       await db.run('UPDATE users SET delete_at = ? WHERE id = ?', at, user.id);
-      const day = new Date(at).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
-      await mail?.(user.email, 'Аккаунт Nova будет удалён', `Ваш аккаунт Nova и данные в облаке будут удалены ${day}.\n\nЕсли вы передумали или этого не просили, войдите и нажмите «Оставить аккаунт»:\n${accountPages[0]}`).catch((e) => app.log.error(e));
+      await mail?.(user.email, ...LETTERS[langOf(req)].removal(at, pageFor(langOf(req)))).catch((e) => app.log.error(e));
     }
     return at;
   }
@@ -574,11 +589,11 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
       db.all('SELECT kind, count(*) AS n FROM items WHERE user_id = ? GROUP BY kind', me.id),
       db.one('SELECT count(*) AS n FROM sessions WHERE user_id = ? AND refresh_until > ?', me.id, Date.now()),
       db.one('SELECT data FROM avatars WHERE user_id = ?', me.id),
-      db.all('SELECT provider, email FROM identities WHERE user_id = ?', me.id),
+      db.all('SELECT provider, sub, email FROM identities WHERE user_id = ?', me.id),
     ]);
     return {
       deleteAt: me.delete_at, nick: me.nick, avatar: avatar?.data ?? '', twofa: me.twofa === 1, mail: Boolean(mail), password: me.pass !== '',
-      linked: Object.fromEntries(linked.map((i) => [i.provider, i.email])),
+      linked: Object.fromEntries(linked.map((i) => [i.provider, mails.readLinked(i)])),
       kinds: Object.fromEntries(kinds.map((k) => [k.kind, k.n])), bytes: me.bytes, limit: MAX_BYTES, sessions: devices.n,
     };
   });
@@ -612,7 +627,7 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
   // Включение начинается с кода: так видно, что письма доходят и человек себя не запрёт.
   app.post('/nova/twofa', mine, async (req) => {
     if (!req.me.pass) refuse(400, 'no_password', 'Двухэтапный вход нужен только для входа по паролю');
-    return { id: await sendCode(req.me, 'enable') };
+    return { id: await sendCode(req, req.me, 'enable') };
   });
   app.put('/nova/twofa', mine, async (req, reply) => {
     if ((await useCode(req.body?.id, req.body?.code, 'enable')) !== req.me.id) refuse(400, 'code_wrong', 'Код не подошёл');
@@ -627,12 +642,12 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
   // Удаление: пароль, потом код из письма, потом неделя на раздумья.
   app.post('/nova/delete', mine, async (req) => {
     if (req.me.pass) await confirmPassword(req);
-    if (mail) return { id: await sendCode(req.me, 'delete') };
-    return { at: await planRemoval(req.me) };
+    if (mail) return { id: await sendCode(req, req.me, 'delete') };
+    return { at: await planRemoval(req) };
   });
   app.put('/nova/delete', mine, async (req) => {
     if ((await useCode(req.body?.id, req.body?.code, 'delete')) !== req.me.id) refuse(400, 'code_wrong', 'Код не подошёл');
-    return { at: await planRemoval(req.me) };
+    return { at: await planRemoval(req) };
   });
   app.delete('/nova/delete', mine, async (req, reply) => {
     await db.run('UPDATE users SET delete_at = 0 WHERE id = ?', req.me.id);
@@ -651,6 +666,8 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
   app.get('/nova/health', async () => ({ ok: true }));
 
   const sweep = async () => {
+    // Пока новая версия запускается, старая ещё могла записать почту открыто.
+    await mails.upgrade(db);
     const now = Date.now();
     for (const { id } of await db.all('SELECT id FROM users WHERE delete_at > 0 AND delete_at < ?', now)) await removeUser(id);
     await db.batch([
@@ -664,7 +681,12 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
   app.decorate('sweep', sweep);
   const timer = setInterval(() => sweep().catch((e) => app.log.error(e)), 6 * HOUR);
   timer.unref();
-  app.addHook('onClose', async () => clearInterval(timer));
+  const soon = setTimeout(() => mails.upgrade(db).catch((e) => app.log.error(e)), 5 * MIN);
+  soon.unref();
+  app.addHook('onClose', async () => {
+    clearInterval(timer);
+    clearTimeout(soon);
+  });
 
   await app.register(fastifyStatic, {
     root: fileURLToPath(new URL('../public', import.meta.url)),

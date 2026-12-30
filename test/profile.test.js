@@ -78,9 +78,9 @@ test('двухэтапный вход в Nova: ссылка разрешает �
   const { call, inbox } = await withTwofa(t);
   assert.equal((await login(call, 'a@mail.ru')).json.error_code, 'email_not_confirmed');
   const path = inbox.pop().link.replace('http://127.0.0.1', '');
-  assert.match((await call('GET', path)).text, /Разрешить/);
+  assert.match((await call('GET', path)).text, /Allow/);
   assert.equal((await login(call, 'a@mail.ru')).json.error_code, 'email_not_confirmed', 'просмотр ссылки ничего не разрешает');
-  assert.match((await call('POST', path)).text, /Вход разрешён/);
+  assert.match((await call('POST', path)).text, /Sign-in allowed/);
   assert.ok((await login(call, 'a@mail.ru')).json.access_token);
   assert.equal((await login(call, 'a@mail.ru')).json.error_code, 'email_not_confirmed');
 });
