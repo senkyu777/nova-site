@@ -1,12 +1,12 @@
 import { RELEASES } from './config.js';
 import { seal } from './crypto.js';
 import { Contour } from './contour.js';
+import { calm, flash, pauseAway, reveal, scramble, shine, slider, spotlight, wave } from './motion.js';
 import { Music } from './music.js';
 import { Sky } from './sky.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const press = (list, on) => list.forEach((b) => b.setAttribute('aria-pressed', String(b === on)));
 
 // ---------- Темы ----------
@@ -17,11 +17,14 @@ const themes = $$('#themes button');
 const root = document.documentElement;
 press(themes, themes.find((b) => b.dataset.set === root.dataset.theme));
 themes.forEach((b) => b.addEventListener('click', () => {
-  root.dataset.theme = b.dataset.set;
+  if (b.dataset.set === root.dataset.theme) return;
   try { localStorage.setItem('nova-theme', b.dataset.set); } catch { /* хранилище закрыто */ }
-  press(themes, b);
-  sky.recolor();
-  contour.recolor();
+  wave(b, () => {
+    root.dataset.theme = b.dataset.set;
+    press(themes, b);
+    sky.recolor();
+    contour.recolor();
+  });
 }));
 
 // ---------- Вкладки ----------
@@ -52,10 +55,17 @@ tabs.forEach((t, i) => {
 
 const music = new Music();
 const play = $('#play');
+const aura = $('#aura');
 let frame = 0;
+let beat = 0;
 function draw() {
   const bands = music.read();
   contour.draw(bands);
+  // Сияние под окном вспыхивает на басах и медленно гаснет.
+  const bass = Math.max(0, (bands[0] + bands[1] + bands[2] + bands[3]) / 4 - 0.35) / 0.65;
+  beat = calm.matches ? 0 : Math.max(bass, beat * 0.93);
+  aura.style.opacity = String(0.5 + beat * 0.5);
+  aura.style.transform = `scale(${1 + beat * 0.05})`;
   // После паузы контур плавно затихает, потом кадры больше не считаются.
   frame = music.playing || contour.busy ? requestAnimationFrame(draw) : 0;
 }
@@ -87,20 +97,23 @@ const list = $('#rules');
 const rows = RULES.map(([name]) => {
   const li = document.createElement('li');
   const hint = Object.assign(document.createElement('span'), { className: 'skip' });
-  li.append($('.brand .star').cloneNode(true), name, hint);
+  const spark = Object.assign(document.createElement('i'), { className: 'flash' });
+  li.append(spark, $('.brand .star').cloneNode(true), name, hint);
   list.append(li);
   return { li, hint };
 });
-function level(n) {
+function level(n, first = false) {
   press(levels, levels[n]);
+  let lit = 0;
   rows.forEach(({ li, hint }, i) => {
     const on = RULES[i][n + 1] === 1;
+    if (on && !first && li.classList.contains('no')) flash(li, lit++ * 90);
     li.classList.toggle('no', !on);
     hint.textContent = on ? ': включено' : ': выключено';
   });
 }
 levels.forEach((b, i) => b.addEventListener('click', () => level(i)));
-level(1);
+level(1, true);
 
 // ---------- Шифрование: та же функция, что защищает данные аккаунта ----------
 
@@ -109,10 +122,23 @@ let turn = 0;
 async function encrypt() {
   const mine = ++turn;
   const text = await seal(key, JSON.stringify({ k: '1', v: $('#plain').value }), 'demo');
-  if (mine === turn) $('#sealed').textContent = text;
+  if (mine === turn) scramble($('#sealed'), text);
 }
 $('#plain').addEventListener('input', encrypt);
 if (crypto.subtle) encrypt();
+
+// ---------- Движение ----------
+
+shine($('.pitch h1'), root.classList.contains('intro') ? 1900 : 500);
+$$('[data-download]').forEach(spotlight);
+slider($('.tabs'), 'aria-selected');
+for (const group of ['#themes', '#styles', '#levels']) slider($(group), 'aria-pressed');
+reveal([
+  ...$$('.band h2, .split p, .split .choice, .cipher, .last .flare, .last .get, .last .note').map((el) => [el]),
+  $$('.guard li'),
+  $$('.more > div'),
+]);
+pauseAway($('.hero'), $('.last'));
 
 // ---------- Последняя версия ----------
 

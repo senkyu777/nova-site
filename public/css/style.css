@@ -16,6 +16,9 @@
   --text-2: color-mix(in oklab, var(--text) 72%, var(--bg));
   --surface-2: color-mix(in oklab, var(--surface), var(--text) 7%);
   --soft: color-mix(in oklab, var(--accent) 16%, transparent);
+  /* Сила свечения. В светлой теме оно слабее. */
+  --glow: color-mix(in oklab, var(--accent) 46%, transparent);
+  --mist: color-mix(in oklab, var(--accent) 24%, transparent);
   --display: Unbounded, 'Segoe UI', sans-serif;
   --edge: clamp(20px, 5vw, 72px);
   --side: max(var(--edge), calc((100% - 1240px) / 2));
@@ -98,7 +101,7 @@ button { border: 0; background: none; cursor: pointer; }
 .themes button { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 6px 16px 6px 10px; border-radius: 14px; color: var(--text-2); transition: background-color .2s, color .2s; }
 .themes button:hover { color: var(--text); }
 .themes button[aria-pressed='true'] { background: var(--surface-2); color: var(--text); }
-.themes i { width: 26px; height: 26px; border-radius: 50%; background: linear-gradient(135deg, var(--sky) 50%, var(--accent) 50%); }
+.themes button i { width: 26px; height: 26px; border-radius: 50%; background: linear-gradient(135deg, var(--sky) 50%, var(--accent) 50%); }
 
 /* Разделы */
 .band { max-width: 1240px; margin: 0 auto; padding: clamp(84px, 13vh, 150px) var(--edge) 0; box-sizing: content-box; }
@@ -156,6 +159,80 @@ input[type='email'], input[type='password'], input[type='text'] { width: 100%; m
 .prose p, .prose ul { margin-top: 14px; }
 .prose ul { padding-left: 1.2em; }
 .prose li { margin-top: 6px; }
+
+/* ---------- Свечение и движение ---------- */
+[data-theme='light']:root { --glow: color-mix(in oklab, var(--accent) 24%, transparent); --mist: color-mix(in oklab, var(--accent) 13%, transparent); }
+.away *, .away *::before, .away *::after { animation-play-state: paused !important; }
+
+.nebula { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.nebula i { position: absolute; width: 62vw; height: 62vw; min-width: 520px; min-height: 520px; border-radius: 50%; background: radial-gradient(closest-side, var(--mist), transparent); animation: drift 38s ease-in-out infinite alternate; }
+.nebula i:nth-child(1) { left: -14vw; top: -22vw; }
+.nebula i:nth-child(2) { right: -20vw; top: -6vw; background: radial-gradient(closest-side, var(--sky), transparent); animation-duration: 47s; animation-direction: alternate-reverse; }
+.nebula i:nth-child(3) { left: 24vw; top: 26vw; animation-duration: 56s; opacity: .6; }
+@keyframes drift { from { transform: translate(-4vw, -2vw) scale(.92); } to { transform: translate(8vw, 5vw) scale(1.12); } }
+
+.twinkles i { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: var(--star); animation: twinkle 5s ease-in-out infinite; pointer-events: none; }
+.twinkles i::after { content: ''; position: absolute; inset: -7px; border-radius: 50%; background: radial-gradient(closest-side, var(--glow), transparent); }
+.twinkles i:nth-child(1) { left: 6%; top: 17%; }
+.twinkles i:nth-child(2) { left: 46%; top: 11%; animation-delay: -1.2s; animation-duration: 6.4s; }
+.twinkles i:nth-child(3) { left: 93%; top: 23%; animation-delay: -2.8s; }
+.twinkles i:nth-child(4) { left: 3.5%; top: 54%; animation-delay: -4s; animation-duration: 7s; }
+.twinkles i:nth-child(5) { left: 71%; top: 7%; animation-delay: -3.1s; animation-duration: 5.7s; }
+.twinkles i:nth-child(6) { left: 97%; top: 66%; animation-delay: -.6s; }
+.twinkles i:nth-child(7) { left: 27%; top: 8%; animation-delay: -5s; animation-duration: 6.8s; }
+.twinkles i:nth-child(8) { left: 52%; top: 35%; animation-delay: -2.2s; }
+@keyframes twinkle { 0%, 100% { opacity: .12; transform: scale(.7); } 50% { opacity: 1; transform: scale(1.15); } }
+
+.pitch h1 { position: relative; justify-self: start; text-shadow: 0 0 90px var(--glow); }
+.shine { position: absolute; left: 0; top: 0; width: 26%; height: 100%; overflow: hidden; pointer-events: none; text-shadow: none; -webkit-mask: linear-gradient(90deg, transparent, #000 45%, #000 55%, transparent); mask: linear-gradient(90deg, transparent, #000 45%, #000 55%, transparent); }
+.shine span { display: block; width: max-content; color: var(--accent); }
+
+main { overflow-x: clip; }
+.window { isolation: isolate; background: none; }
+.aura { position: absolute; z-index: -2; inset: -90px -70px 30%; background: radial-gradient(closest-side, var(--glow), transparent); opacity: .5; will-change: transform, opacity; pointer-events: none; }
+.window::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--surface); transition: background-color .5s; }
+
+.play { position: relative; }
+.play::before, .play::after { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: 50%; background: radial-gradient(closest-side, var(--accent) 60%, transparent); opacity: 0; }
+.player { isolation: isolate; }
+.play[aria-pressed='false']::before, .play[aria-pressed='false']::after { animation: breathe 3.6s ease-out infinite; }
+.play[aria-pressed='false']::after { animation-delay: 1.8s; }
+@keyframes breathe { 0% { transform: scale(.95); opacity: .5; } 100% { transform: scale(1.75); opacity: 0; } }
+
+.button { position: relative; overflow: hidden; isolation: isolate; }
+.spot { position: absolute; z-index: -1; left: -90px; top: -90px; width: 180px; height: 180px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in oklab, #fff 62%, transparent), transparent); opacity: 0; transition: opacity .3s; pointer-events: none; }
+.button:hover .spot { opacity: 1; }
+.get .button { box-shadow: 0 0 44px -6px var(--glow); }
+
+.slides { position: relative; isolation: isolate; }
+.pill { position: absolute; z-index: -1; border-radius: 13px; background: var(--surface-2); pointer-events: none; }
+.choice .pill { border-radius: 12px; background: var(--accent); z-index: 0; box-shadow: 0 0 26px -4px var(--glow); }
+.choice.slides button { position: relative; }
+.choice.slides button[aria-pressed='true'] { background: none; z-index: 1; }
+.themes.slides button[aria-pressed='true'], .tabs.slides .tab[aria-selected='true'] { background: none; }
+.themes button i { transition: scale .3s; }
+.themes button:hover i { scale: 1.18; }
+
+.guard li { position: relative; }
+.flash { position: absolute; left: -26px; top: 50%; width: 68px; height: 68px; margin-top: -34px; border-radius: 50%; background: radial-gradient(closest-side, var(--accent), var(--glow) 30%, transparent); opacity: 0; pointer-events: none; }
+
+.flare { position: relative; width: 64px; height: 64px; margin: 0 auto 72px; }
+.last .flare .star { position: absolute; inset: 0; margin: 0; }
+.last { position: relative; }
+.flare .star:not(:first-child) { opacity: 0; animation: radiate 6s ease-out infinite; }
+.flare .star:nth-child(3) { animation-delay: 2s; }
+.flare .star:nth-child(4) { animation-delay: 4s; }
+.flare::before { content: ''; position: absolute; inset: -110px; background: radial-gradient(closest-side, var(--mist), transparent); }
+@keyframes radiate { 0% { transform: scale(1); opacity: .42; } 100% { transform: scale(4.2); opacity: 0; } }
+
+.desk { margin-top: -92px; padding-top: calc(92px + clamp(24px, 7vh, 80px)); min-height: calc(100vh - 108px); }
+.halo { position: absolute; left: 50%; top: 0; width: min(900px, 100%); height: min(680px, 100%); margin-left: max(-450px, -50%); background: radial-gradient(closest-side, var(--mist), transparent); animation: rest 9s ease-in-out infinite alternate; pointer-events: none; }
+@keyframes rest { from { opacity: .55; transform: scale(.94); } to { opacity: 1; transform: scale(1.04); } }
+.field input:focus { box-shadow: 0 0 34px -6px var(--glow); }
+
+/* Смена темы кругом от кнопки, motion.js */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+.swap, .swap * { transition: none !important; }
 
 @media (max-width: 860px) {
   .pitch, .split { grid-template-columns: 1fr; }

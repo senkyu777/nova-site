@@ -13,6 +13,14 @@ export class Sky {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.settle(); });
     this.began = document.documentElement.classList.contains('intro') ? performance.now() : -Infinity;
     this.meteor = null;
+    // Небо сдвигается за курсором: крупные звёзды ближе, поэтому сильнее.
+    this.aim = [0, 0];
+    this.at = [0, 0];
+    addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch' || this.calm.matches || scrollY > this.height) return;
+      this.aim = [e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5];
+      this.run();
+    }, { passive: true });
     this.wait();
     calm.addEventListener('change', () => this.settle());
   }
@@ -37,8 +45,10 @@ export class Sky {
   run() {
     this.frame ||= requestAnimationFrame((t) => {
       this.frame = 0;
+      this.at = this.at.map((v, i) => v + (this.aim[i] - v) * 0.07);
+      const moving = Math.abs(this.aim[0] - this.at[0]) + Math.abs(this.aim[1] - this.at[1]) > 0.002;
       this.paint(t);
-      if (this.meteor || t - this.began < 1900) this.run();
+      if (moving || this.meteor || t - this.began < 1900) this.run();
     });
   }
   wait() {
@@ -70,8 +80,9 @@ export class Sky {
     const [cx, cy, size] = [w / 2, Math.min(h, innerHeight) * 0.45, Math.min(w, innerHeight) * 0.26];
     this.stars.forEach((s, i) => {
       const [ex, ey] = this.edge(i, this.stars.length, size);
-      const x = s.x * w + (cx + ex - s.x * w) * pull;
-      const y = s.y * h + (cy + ey - s.y * h) * pull;
+      const [sx, sy] = [s.x * w - this.at[0] * s.r * 26, s.y * h - this.at[1] * s.r * 26];
+      const x = sx + (cx + ex - sx) * pull;
+      const y = sy + (cy + ey - sy) * pull;
       ctx.globalAlpha = s.a + (1 - s.a) * pull;
       ctx.beginPath();
       ctx.arc(x, y, s.r * (1 + pull * 0.5), 0, 7);
@@ -93,6 +104,15 @@ export class Sky {
         ctx.moveTo(x, y);
         ctx.lineTo(x - m.side * 130, y - 71);
         ctx.stroke();
+        // Светящаяся голова.
+        const head = ctx.createRadialGradient(x, y, 0, x, y, 9);
+        head.addColorStop(0, this.color);
+        head.addColorStop(0.22, `color-mix(in srgb, ${this.color} 45%, transparent)`);
+        head.addColorStop(1, 'transparent');
+        ctx.fillStyle = head;
+        ctx.beginPath();
+        ctx.arc(x, y, 9, 0, 7);
+        ctx.fill();
       }
     }
     ctx.globalAlpha = 1;

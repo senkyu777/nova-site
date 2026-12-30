@@ -1,4 +1,5 @@
 import { ApiError, keep, mine, open, signedIn } from './api.js';
+import { calm } from './motion.js';
 import { byPassword, byRecovery, openByPassword, openByRecovery, pack, passwordKeys } from './crypto.js';
 
 const card = document.getElementById('card');
@@ -29,6 +30,7 @@ const link = (text, onclick) => h('button', { class: 'link', type: 'button', onc
 function show(wide, ...kids) {
   card.classList.toggle('wide', wide);
   card.replaceChildren(...kids.filter(Boolean));
+  if (!calm.matches) card.animate([{ opacity: 0, translate: '0 14px' }, { opacity: 1, translate: '0 0' }], { duration: 420, easing: 'cubic-bezier(.2, .7, .2, 1)' });
 }
 
 /** Форма: пока идёт работа, кнопка ждёт, ошибка появляется под ней. */

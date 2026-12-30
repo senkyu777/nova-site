@@ -22,7 +22,9 @@
 </header>
 <main id="main">
 <section class="hero">
+  <div class="nebula" aria-hidden="true"><i></i><i></i><i></i></div>
   <canvas id="sky" aria-hidden="true"></canvas>
+  <div class="twinkles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <div class="pitch">
     <h1>Nova</h1>
     <div class="say">
@@ -35,6 +37,7 @@
   </div>
 
   <div class="window">
+    <div class="aura" id="aura" aria-hidden="true"></div>
     <div class="tabs" role="tablist" aria-label="Вкладки примера">
       <button class="tab" role="tab" id="t0" aria-controls="v0" aria-selected="true"><canvas aria-hidden="true"></canvas><i></i><span>Ночной эфир</span></button>
       <button class="tab" role="tab" id="t1" aria-controls="v1" aria-selected="false" tabindex="-1"><i></i><span>Новая вкладка</span></button>
@@ -103,7 +106,7 @@
     <label for="plain">Напишите что-нибудь, как в закладке</label>
     <input id="plain" type="text" maxlength="80" value="Рецепт бабушкиного пирога" autocomplete="off">
     <span class="cap">Это увидит сервер</span>
-    <output id="sealed" for="plain"></output>
+    <output id="sealed" for="plain" aria-live="off"></output>
   </div>
 </section>
 
@@ -123,7 +126,7 @@
 </section>
 
 <section class="band last">
-  <svg class="star" viewBox="-100 -100 200 200" aria-hidden="true"><path d="M0-100Q10.7-10.7 100 0 10.7 10.7 0 100-10.7 10.7-100 0-10.7-10.7 0-100Z"/></svg>
+  <div class="flare" aria-hidden="true"><svg class="star" viewBox="-100 -100 200 200" aria-hidden="true"><path d="M0-100Q10.7-10.7 100 0 10.7 10.7 0 100-10.7 10.7-100 0-10.7-10.7 0-100Z"/></svg><svg class="star" viewBox="-100 -100 200 200" aria-hidden="true"><path d="M0-100Q10.7-10.7 100 0 10.7 10.7 0 100-10.7 10.7-100 0-10.7-10.7 0-100Z"/></svg><svg class="star" viewBox="-100 -100 200 200" aria-hidden="true"><path d="M0-100Q10.7-10.7 100 0 10.7 10.7 0 100-10.7 10.7-100 0-10.7-10.7 0-100Z"/></svg><svg class="star" viewBox="-100 -100 200 200" aria-hidden="true"><path d="M0-100Q10.7-10.7 100 0 10.7 10.7 0 100-10.7 10.7-100 0-10.7-10.7 0-100Z"/></svg></div>
   <h2>Попробуйте Nova</h2>
   <div class="get">
     <a class="button" data-download href="https://github.com/senkyu777/nova-browser/releases/latest">Скачать для Windows</a>
