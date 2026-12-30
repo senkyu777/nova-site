@@ -1,6 +1,7 @@
 // Аватарка с меню в шапке. Пока человек не вошёл, на её месте обычная ссылка «Аккаунт».
 import { keep, mine, signedIn } from './api.js';
 import { calm, wave } from './motion.js';
+import { hideEmail } from './secret.js';
 
 const KEY = 'nova-me';
 const THEMES = { dark: 'Тёмная', light: 'Светлая', space: 'Космос', sunset: 'Закат', forest: 'Лес', ocean: 'Океан' };
@@ -39,7 +40,7 @@ const menu = el('div', { className: 'menu', id: 'account-menu', hidden: true },
   el('p', {}, title, email),
   item('Настройки аккаунта', 'account.html'),
   item('Мои данные', 'account.html#data'),
-  item('Безопасность', 'account.html#safety'),
+  item('Защита', 'account.html#safety'),
   swatches, leave);
 button.setAttribute('aria-controls', menu.id);
 const box = el('div', { className: 'account', hidden: true }, button, menu);
@@ -93,8 +94,8 @@ export function remember(me) {
 }
 function draw(me) {
   drawFace(face, me);
-  name.textContent = title.textContent = me.nick || me.email.split('@')[0];
-  email.textContent = me.email;
+  name.textContent = title.textContent = me.nick || 'Аккаунт';
+  email.textContent = hideEmail(me.email);
   button.setAttribute('aria-label', `Аккаунт: ${name.textContent}`);
   box.hidden = false;
   if (enter) enter.hidden = true;

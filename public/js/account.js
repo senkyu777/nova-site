@@ -2,7 +2,8 @@ import { ApiError, keep, mine, open, signedIn } from './api.js';
 import { ICONS, NAMES as SERVICES, comeBack, goTo } from './oauth.js';
 import { shrink } from './picture.js';
 import { drawFace, remember } from './header.js';
-import { calm } from './motion.js';
+import { calm, slider } from './motion.js';
+import { hideEmail, secretEmail } from './secret.js';
 import { byPassword, byRecovery, openByPassword, openByRecovery, pack, passwordKeys } from './crypto.js';
 
 const card = document.getElementById('card');
@@ -111,6 +112,7 @@ async function returned(reply) {
   if (!problem && !saved) problem = new ApiError('flow_state_not_found', 400);
   const body = { auth_code: reply.get('code'), code_verifier: saved?.verifier };
   if (saved?.link && signedIn()) {
+    tab = 'safety';
     if (!problem) await mine('POST', '/nova/link', body).catch((e) => { problem = e; });
     return cabinet(false, problem?.message);
   }
@@ -130,7 +132,7 @@ const code = () => field('Код из письма', 'code', { type: 'text', inp
 
 function askCode(mail, id) {
   const input = code();
-  show(false, h('h1', {}, 'Введите код'), h('p', {}, `Письмо с кодом отправлено на ${mail}. Он действует 10 минут. Если письма нет, проверьте папку «Спам».`),
+  show(false, h('h1', {}, 'Введите код'), h('p', {}, `Письмо с кодом отправлено на ${hideEmail(mail)}. Он действует 10 минут. Если письма нет, проверьте папку «Спам».`),
     form('Войти', async (v) => {
       keep(await open('POST', '/nova/mfa', { id, code: v.code }));
       await cabinet();
@@ -231,9 +233,12 @@ async function eraseCloud(id) {
 const NAMES = { bookmark: 'Закладки', password: 'Пароли', theme: 'Свои темы', history: 'История' };
 const size = (n) => (n < 1024 ** 2 ? `${Math.ceil(n / 1024)} КБ` : `${(n / 1024 ** 2).toFixed(1).replace('.', ',')} МБ`);
 
+/** Раздел, который раскрывается по нажатию. */
+const fold = (title, about, ...kids) => h('details', { class: 'part' }, h('summary', {}, h('h2', {}, title), h('p', {}, about)), ...kids);
+
 /** Аватарка, ник и почта. */
 function profile(user, info) {
-  const title = h('h1', {}, info.nick || user.email);
+  const title = h('h1', {}, info.nick || 'Ваш аккаунт');
   const told = h('p', { class: 'told bad', role: 'alert', hidden: true });
   const face = h('span', { class: 'face' });
   const remove = link('Убрать фото', () => picture(null));
@@ -267,16 +272,19 @@ function profile(user, info) {
   const save = form('Сохранить', async (v) => {
     await mine('PUT', '/nova/profile', { nick: v.nick });
     info.nick = v.nick.trim();
-    title.textContent = info.nick || user.email;
+    title.textContent = info.nick || 'Ваш аккаунт';
     draw();
     nick.querySelector('input').defaultValue = info.nick;
     return 'Ник сохранён';
   }, [nick]);
   save.classList.add('inline');
-  return [
-    h('div', { class: 'me' }, pick, h('div', {}, title, info.nick ? h('p', {}, user.email) : null, h('div', { class: 'links' }, link('Выбрать фото', () => file.click()), remove))),
-    told, save,
-  ];
+  const badge = h('span', { class: 'badge', hidden: !info.twofa }, 'Защищён');
+  return {
+    head: h('div', { class: 'me' }, pick, h('div', {}, h('div', { class: 'called' }, title, badge), secretEmail(user.email))),
+    panel: h('section', { class: 'part' }, h('h2', {}, 'Как вас видно'), h('p', {}, 'Ник и фото появятся в шапке сайта.'),
+      h('div', { class: 'links' }, link('Выбрать фото', () => file.click()), remove), told, save),
+    safe: (on) => { badge.hidden = !on; },
+  };
 }
 
 /** Привязанные Google и Apple. */
@@ -289,7 +297,7 @@ function linkedPart(info) {
     part.hidden = !names.length;
     rows.append(...names.map((name) => {
       if (!(name in info.linked)) return serviceButton(name, `Привязать ${SERVICES[name]}`, true);
-      const row = h('div', { class: 'row' }, h('span', {}, h('b', {}, SERVICES[name]), info.linked[name]), link('Отвязать', async (e) => {
+      const row = h('div', { class: 'row' }, h('span', {}, h('b', {}, SERVICES[name]), secretEmail(info.linked[name])), link('Отвязать', async (e) => {
         const button = e.currentTarget;
         button.disabled = true;
         try {
@@ -308,22 +316,30 @@ function linkedPart(info) {
 }
 
 /** Код из письма при входе по паролю. */
-function twofaPart(user, info) {
-  if (!info.password || (!info.mail && !info.twofa)) return null;
+function twofaPart(user, info, safe) {
+  if (!info.mail && !info.twofa) return null;
   const part = h('section', { class: 'part' });
-  const draw = (...kids) => part.replaceChildren(h('h2', {}, 'Двухэтапный вход'), ...kids);
-  const off = () => draw(h('p', {}, 'Включён. После пароля сайт просит код из письма, а Nova — разрешить вход по ссылке из письма.'),
-    form('Выключить', async (v) => {
+  const draw = (on, ...kids) => {
+    part.classList.toggle('safe', on);
+    safe(on);
+    part.replaceChildren(h('div', { class: 'called' }, h('h2', {}, 'Двухэтапный вход'), h('span', { class: `badge${on ? '' : ' off'}` }, on ? 'Включён' : 'Выключен')), ...kids);
+  };
+  if (!info.password) {
+    draw(false, h('p', {}, 'Он защищает вход по паролю, а у вас пароля пока нет. Вход через Google защищает сам Google.'));
+    return part;
+  }
+  const off = () => draw(true, h('p', {}, 'После пароля сайт просит код из письма, а Nova — разрешить вход по ссылке из письма.'),
+    h('details', { class: 'quiet' }, h('summary', {}, 'Выключить'), form('Выключить', async (v) => {
       const { auth } = await passwordKeys(user.email, v.password);
       await mine('POST', '/nova/twofa/off', { password: auth }).catch((e) => {
         throw e.code === 'invalid_credentials' ? new Told('Пароль не подошёл') : e;
       });
       on();
-    }, [password('Пароль', 'password', false)]));
-  const on = () => draw(h('p', {}, `Даже зная пароль, чужой человек не войдёт без письма, которое придёт на ${user.email}.`),
+    }, [password('Пароль', 'password', false)])));
+  const on = () => draw(false, h('p', {}, `Даже зная пароль, чужой человек не войдёт без письма, которое придёт на ${hideEmail(user.email)}.`),
     form('Включить', async () => {
       const { id } = await mine('POST', '/nova/twofa', {});
-      draw(h('p', {}, `Код отправлен на ${user.email}. Введите его, чтобы убедиться, что письма доходят.`),
+      draw(false, h('p', {}, `Код отправлен на ${hideEmail(user.email)}. Введите его, чтобы убедиться, что письма доходят.`),
         form('Подтвердить', async (v) => {
           await mine('PUT', '/nova/twofa', { id, code: v.code });
           off();
@@ -352,8 +368,7 @@ function firstPassword(user, vault) {
 }
 
 function changePassword(user) {
-  return h('section', { class: 'part' }, h('h2', {}, 'Сменить пароль'),
-      h('p', {}, 'Остальные устройства выйдут из аккаунта, на них нужно будет войти заново.'),
+  return fold('Сменить пароль', 'Остальные устройства выйдут из аккаунта, на них нужно будет войти заново.',
       form('Сменить пароль', async (v) => {
         same(v.next, v.again);
         const [old, next] = [await passwordKeys(user.email, v.current), await passwordKeys(user.email, v.next)];
@@ -373,22 +388,48 @@ function changePassword(user) {
       }, [password('Текущий пароль', 'current', false), password('Новый пароль', 'next', true), password('Новый пароль ещё раз', 'again', true)]));
 }
 
+const TABS = { profile: 'Профиль', safety: 'Защита', data: 'Данные', account: 'Аккаунт' };
+let tab = 'profile';
+/** Вкладки кабинета. Выбранная сохраняется, когда кабинет рисуется заново. */
+function tabs(panels) {
+  const buttons = Object.entries(TABS).map(([id, name]) => h('button', { type: 'button', 'data-tab': id, 'aria-controls': id, onclick: () => pick(id) }, name));
+  const bar = h('div', { class: 'choice sections', role: 'group', 'aria-label': 'Разделы кабинета' }, ...buttons);
+  const boxes = Object.entries(panels).map(([id, kids]) => h('div', { class: 'panel', id }, ...kids));
+  const pick = (id, still = false) => {
+    tab = id;
+    for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.tab === id));
+    for (const box of boxes) {
+      box.hidden = box.id !== id;
+      if (!box.hidden && !still && !calm.matches) box.animate([{ opacity: 0, translate: '0 10px' }, { opacity: 1, translate: '0 0' }], { duration: 300, easing: 'cubic-bezier(.2, .7, .2, 1)' });
+    }
+  };
+  pick(tab, true);
+  slider(bar, 'aria-pressed');
+  return [bar, ...boxes];
+}
+// Пункты меню в шапке открывают вкладку и тогда, когда кабинет уже открыт.
+addEventListener('hashchange', () => {
+  const id = location.hash.slice(1);
+  if (!Object.hasOwn(TABS, id)) return;
+  history.replaceState(null, '', location.pathname);
+  card.querySelector(`[data-tab="${id}"]`)?.click();
+});
+
 async function cabinet(fresh = false, problem = '') {
   const [user, info] = await Promise.all([mine('GET', '/auth/v1/user'), mine('GET', '/nova/summary')]);
   const vault = info.password ? null : await vaultOf();
   const fact = (name, value) => h('div', {}, h('dt', {}, name), h('dd', {}, String(value)));
   const empty = !Object.keys(info.kinds).length;
-  show(true, problem ? h('p', { class: 'told bad', role: 'alert' }, problem) : null, ...profile(user, info),
-    h('section', { class: 'part', id: 'data' }, h('h2', {}, 'Синхронизация'),
+  const me = profile(user, info);
+  if (fresh) tab = 'data';
+  const data = h('section', { class: 'part' }, h('h2', {}, 'Синхронизация'),
       empty
         ? h('p', { class: fresh ? 'told' : '' }, `${fresh ? 'Аккаунт создан. ' : 'В облаке пока пусто. '}Теперь войдите в него в Nova: «Настройки», «Аккаунт». Она покажет ключ восстановления, сохраните его.`)
         : h('p', {}, 'Содержимое зашифровано. Здесь видно только количество записей, включая отметки об удалённых.'),
       h('dl', { class: 'facts' },
         ...(empty ? [] : Object.entries(NAMES).map(([k, name]) => fact(name, info.kinds[k] ?? 0))),
-        fact('Занято', `${size(info.bytes)}`), fact('Открытых сеансов', info.sessions))),
-    linkedPart(info),
-    h('div', { id: 'safety' }, twofaPart(user, info), info.password ? changePassword(user) : firstPassword(user, vault)),
-    h('section', { class: 'part' }, h('h2', {}, 'Сеансы'),
+        fact('Занято', `${size(info.bytes)}`)));
+  const sessions = h('section', { class: 'part' }, h('h2', {}, 'Сеансы'), h('p', {}, `Сейчас открыто: ${info.sessions}`),
       h('div', { class: 'links' },
         link('Выйти здесь', async () => {
           await mine('POST', '/auth/v1/logout?scope=local').catch(() => {});
@@ -405,9 +446,8 @@ async function cabinet(fresh = false, problem = '') {
             button.disabled = false;
             button.textContent = err.message;
           }
-        }))),
-    h('section', { class: 'part' }, h('h2', {}, 'Удалить аккаунт'),
-      h('p', {}, 'Почта и всё, что лежит в облаке, исчезнет сразу и навсегда. Данные на ваших компьютерах останутся.'),
+        })));
+  const removal = fold('Удалить аккаунт', 'Почта и всё, что лежит в облаке, исчезнет сразу и навсегда. Данные на ваших компьютерах останутся.',
       form('Удалить аккаунт', async (v) => {
         const proof = info.password ? { password: (await passwordKeys(user.email, v.password)).auth } : {};
         await mine('POST', '/nova/delete', proof).catch((e) => {
@@ -417,7 +457,13 @@ async function cabinet(fresh = false, problem = '') {
         show(false, h('h1', {}, 'Аккаунт удалён'), h('p', {}, 'Данные на ваших компьютерах остались.'), h('div', { class: 'links' }, h('a', { class: 'link', href: './' }, 'На главную')));
       }, [info.password
         ? password('Пароль', 'password', false)
-        : h('label', { class: 'check' }, h('input', { type: 'checkbox', required: true }), 'Да, удалить аккаунт и данные в облаке')], true)));
+        : h('label', { class: 'check' }, h('input', { type: 'checkbox', required: true }), 'Да, удалить аккаунт и данные в облаке')], true));
+  show(true, problem ? h('p', { class: 'told bad', role: 'alert' }, problem) : null, me.head, ...tabs({
+    profile: [me.panel],
+    safety: [twofaPart(user, info, me.safe), linkedPart(info), info.password ? changePassword(user) : firstPassword(user, vault)],
+    data: [data],
+    account: [sessions, removal],
+  }));
 }
 
 // ---------- Начало ----------
@@ -427,7 +473,7 @@ async function begin() {
   const answer = new URLSearchParams(location.search);
   const wantsNew = location.hash === '#new';
   // Пункты меню в шапке ведут сразу к нужному разделу.
-  const place = ['#data', '#safety'].includes(location.hash) ? location.hash : null;
+  if (Object.hasOwn(TABS, location.hash.slice(1))) tab = location.hash.slice(1);
   if (location.hash || location.search) history.replaceState(null, '', location.pathname);
   if (reply.has('access_token')) keep(Object.fromEntries(reply));
   if (!answer.has('code') && !answer.has('error') && !signedIn()) return wantsNew ? signUp() : signIn();
@@ -435,7 +481,6 @@ async function begin() {
   try {
     if (answer.has('code') || answer.has('error')) await returned(answer);
     else await (reply.get('type') === 'recovery' ? reset() : cabinet(reply.get('type') === 'signup'));
-    if (place) document.querySelector(place)?.scrollIntoView();
   } catch (e) {
     if (e.status === 401 || e.status === 400) {
       keep(null);

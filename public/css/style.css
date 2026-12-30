@@ -233,8 +233,6 @@ main { overflow-x: clip; }
 /* ---------- Профиль и сервисы ---------- */
 .me { display: flex; align-items: center; gap: 24px; }
 .me > div { min-width: 0; }
-.me p { color: var(--text-2); margin-top: 4px; overflow-wrap: anywhere; }
-.me .links { margin-top: 10px; }
 .pick { position: relative; flex: none; width: 104px; height: 104px; border-radius: 50%; cursor: pointer; box-shadow: 0 0 44px -8px var(--glow); transition: scale .3s, opacity .3s; }
 .pick:hover { scale: 1.04; }
 .pick.busy { opacity: .5; }
@@ -255,6 +253,44 @@ main { overflow-x: clip; }
 .row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--text-2); font-weight: 400; }
 .row b { display: block; color: var(--text); font-weight: 500; }
 @media (max-width: 480px) { .me { gap: 16px; } .pick { width: 80px; height: 80px; } }
+
+/* ---------- Кабинет: вкладки, скрытая почта, защита ---------- */
+:root { --ok: #3ddc84; }
+[data-theme='light']:root { --ok: #15803d; }
+.sections { margin-top: 36px; }
+.panel { display: grid; gap: 14px; margin-top: 18px; }
+.panel[hidden] { display: none; }
+.panel .part { margin: 0; padding: 26px 28px; border-radius: 22px; background: var(--surface); transition: background-color .5s, box-shadow .5s; }
+.panel .part p { color: var(--text-2); margin-top: 8px; }
+.panel .part .told { color: var(--text); margin-top: 0; }
+.called { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.badge { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 10px; border-radius: 20px; background: color-mix(in oklab, var(--ok) 16%, transparent); color: var(--ok); font-size: 14px; font-weight: 600; }
+.badge[hidden] { display: none; }
+.badge::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 10px currentColor; }
+.badge.off { background: var(--surface-2); color: var(--text-2); }
+.badge.off::before { box-shadow: none; opacity: .6; }
+.panel .part.safe { background: color-mix(in oklab, var(--ok) 11%, var(--surface)); box-shadow: 0 0 60px -22px var(--ok); }
+.secret { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; color: var(--text-2); overflow-wrap: anywhere; }
+.secret > span { min-width: 0; }
+.secret button { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; color: var(--text-2); }
+.secret button:hover { color: var(--text); }
+.secret svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+.secret [aria-pressed='true'] .slash { display: none; }
+.row b + .secret { display: flex; }
+details.part > summary { position: relative; padding-right: 36px; list-style: none; cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+details.part > summary::after { content: ''; position: absolute; right: 6px; top: 8px; width: 9px; height: 9px; border: solid var(--text-2); border-width: 0 2px 2px 0; rotate: 45deg; transition: rotate .3s; }
+details[open].part > summary::after { rotate: 225deg; }
+.quiet { margin-top: 14px; }
+.quiet > summary { width: fit-content; list-style: none; cursor: pointer; color: var(--text-2); text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; }
+.quiet .form { margin-top: 18px; }
+@media (max-width: 480px) {
+  .sections { flex-wrap: nowrap; gap: 4px; }
+  .sections button { flex: 1 1 auto; padding: 8px 6px; }
+  .row > span { flex-basis: 190px; }
+  .row > .link { margin-left: 32px; }
+  .panel .part { padding: 22px 18px; border-radius: 18px; }
+}
 
 /* ---------- Дороги вкладки ---------- */
 .map { width: 100%; height: auto; overflow: visible; }
