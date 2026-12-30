@@ -16,6 +16,11 @@ const contour = new Contour($('#t0 canvas'));
 const themes = $$('#themes button');
 const root = document.documentElement;
 press(themes, themes.find((b) => b.dataset.set === root.dataset.theme));
+addEventListener('nova-theme', () => {
+  press(themes, themes.find((b) => b.dataset.set === root.dataset.theme));
+  sky.recolor();
+  contour.recolor();
+});
 themes.forEach((b) => b.addEventListener('click', () => {
   if (b.dataset.set === root.dataset.theme) return;
   try { localStorage.setItem('nova-theme', b.dataset.set); } catch { /* хранилище закрыто */ }

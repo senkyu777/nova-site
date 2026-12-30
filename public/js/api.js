@@ -39,6 +39,7 @@ export function keep(s) {
     if (session) sessionStorage.setItem(KEY, JSON.stringify(session));
     else sessionStorage.removeItem(KEY);
   } catch { /* вход продержится до обновления страницы */ }
+  dispatchEvent(new Event('nova-session'));
 }
 
 async function send(method, path, body, token) {

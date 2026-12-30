@@ -1,0 +1,120 @@
+// Аватарка с меню в шапке. Пока человек не вошёл, на её месте обычная ссылка «Аккаунт».
+import { keep, mine, signedIn } from './api.js';
+import { calm, wave } from './motion.js';
+
+const KEY = 'nova-me';
+const THEMES = { dark: 'Тёмная', light: 'Светлая', space: 'Космос', sunset: 'Закат', forest: 'Лес', ocean: 'Океан' };
+const root = document.documentElement;
+const top = document.querySelector('.top');
+const nav = top.querySelector('nav') ?? top.appendChild(Object.assign(document.createElement('nav'), { ariaLabel: 'Аккаунт' }));
+const enter = nav.querySelector('[href="account.html"]');
+const onAccountPage = document.getElementById('card') !== null;
+
+const el = (tag, props = {}, ...kids) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...kids);
+  return node;
+};
+
+/** Фото, а без него первая буква ника или почты. */
+export function drawFace(face, { avatar, nick, email }) {
+  face.replaceChildren(avatar ? el('img', { src: avatar, alt: '' }) : ([...(nick || email || '')][0] ?? '').toUpperCase());
+}
+
+const face = el('span', { className: 'face' });
+const name = el('span', { className: 'name' });
+const button = el('button', { type: 'button', className: 'who' }, face, name);
+const title = el('b');
+const email = el('small');
+const item = (text, href) => el('a', { href, textContent: text, onclick: () => open(false) });
+const swatches = el('div', { className: 'swatches' }, ...Object.entries(THEMES).map(([id, text]) => {
+  const dot = el('i');
+  dot.dataset.theme = id;
+  const b = el('button', { type: 'button', title: text, ariaLabel: `Тема: ${text}`, onclick: () => pickTheme(b, id) }, dot);
+  b.dataset.id = id;
+  return b;
+}));
+const leave = el('button', { type: 'button', className: 'leave', textContent: 'Выйти', onclick: signOut });
+const menu = el('div', { className: 'menu', id: 'account-menu', hidden: true },
+  el('p', {}, title, email),
+  item('Настройки аккаунта', 'account.html'),
+  item('Мои данные', 'account.html#data'),
+  item('Безопасность', 'account.html#safety'),
+  swatches, leave);
+button.setAttribute('aria-controls', menu.id);
+const box = el('div', { className: 'account', hidden: true }, button, menu);
+nav.append(box);
+
+function open(yes) {
+  button.setAttribute('aria-expanded', String(yes));
+  if (yes === !menu.hidden) return;
+  menu.hidden = !yes;
+  if (!yes) return;
+  markTheme();
+  if (!calm.matches) menu.animate([{ opacity: 0, translate: '0 -8px', scale: 0.97 }, { opacity: 1, translate: '0 0', scale: 1 }], { duration: 220, easing: 'cubic-bezier(.2, .7, .2, 1)' });
+}
+open(false);
+button.addEventListener('click', () => open(menu.hidden));
+document.addEventListener('pointerdown', (e) => { if (!box.contains(e.target)) open(false); });
+box.addEventListener('focusout', (e) => { if (e.relatedTarget && !box.contains(e.relatedTarget)) open(false); });
+box.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || menu.hidden) return;
+  open(false);
+  button.focus();
+});
+
+const markTheme = () => {
+  for (const b of swatches.children) b.setAttribute('aria-pressed', String(b.dataset.id === root.dataset.theme));
+};
+function pickTheme(from, id) {
+  if (id === root.dataset.theme) return;
+  wave(from, () => {
+    root.dataset.theme = id;
+    try { localStorage.setItem('nova-theme', id); } catch { /* хранилище закрыто */ }
+    markTheme();
+    // На главной вместе с темой меняются звёзды и пример окна.
+    dispatchEvent(new Event('nova-theme'));
+  });
+}
+
+async function signOut() {
+  leave.disabled = true;
+  await mine('POST', '/auth/v1/logout?scope=local').catch(() => { /* сеанс закончится сам */ });
+  leave.disabled = false;
+  open(false);
+  keep(null);
+  if (onAccountPage) location.reload();
+}
+
+/** Запоминает профиль до закрытия вкладки, чтобы шапка не ждала сервер. */
+export function remember(me) {
+  try { sessionStorage.setItem(KEY, JSON.stringify(me)); } catch { /* покажем без запоминания */ }
+  draw(me);
+}
+function draw(me) {
+  drawFace(face, me);
+  name.textContent = title.textContent = me.nick || me.email.split('@')[0];
+  email.textContent = me.email;
+  button.setAttribute('aria-label', `Аккаунт: ${name.textContent}`);
+  box.hidden = false;
+  if (enter) enter.hidden = true;
+}
+
+addEventListener('nova-session', () => {
+  if (signedIn()) return;
+  try { sessionStorage.removeItem(KEY); } catch { /* хранилище закрыто */ }
+  box.hidden = true;
+  if (enter) enter.hidden = false;
+});
+
+if (signedIn()) {
+  let me = null;
+  try { me = JSON.parse(sessionStorage.getItem(KEY)); } catch { /* повреждённая запись */ }
+  if (me) draw(me);
+  // Страница аккаунта загружает профиль сама и передаёт его сюда.
+  else if (!onAccountPage) {
+    Promise.all([mine('GET', '/auth/v1/user'), mine('GET', '/nova/summary')])
+      .then(([user, info]) => remember({ email: user.email, nick: info.nick, avatar: info.avatar }))
+      .catch((e) => { if (e.status === 401) keep(null); });
+  }
+}

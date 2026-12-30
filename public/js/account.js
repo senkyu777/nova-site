@@ -1,6 +1,7 @@
 import { ApiError, keep, mine, open, signedIn } from './api.js';
 import { ICONS, NAMES as SERVICES, comeBack, goTo } from './oauth.js';
 import { shrink } from './picture.js';
+import { drawFace, remember } from './header.js';
 import { calm } from './motion.js';
 import { byPassword, byRecovery, openByPassword, openByRecovery, pack, passwordKeys } from './crypto.js';
 
@@ -237,7 +238,9 @@ function profile(user, info) {
   const face = h('span', { class: 'face' });
   const remove = link('Убрать фото', () => picture(null));
   const draw = () => {
-    face.replaceChildren(info.avatar ? h('img', { src: info.avatar, alt: '' }) : [...(info.nick || user.email)][0].toUpperCase());
+    const me = { email: user.email, nick: info.nick, avatar: info.avatar };
+    drawFace(face, me);
+    remember(me);
     remove.hidden = !info.avatar;
   };
   const picture = async (avatar) => {
@@ -376,7 +379,7 @@ async function cabinet(fresh = false, problem = '') {
   const fact = (name, value) => h('div', {}, h('dt', {}, name), h('dd', {}, String(value)));
   const empty = !Object.keys(info.kinds).length;
   show(true, problem ? h('p', { class: 'told bad', role: 'alert' }, problem) : null, ...profile(user, info),
-    h('section', { class: 'part' }, h('h2', {}, 'Синхронизация'),
+    h('section', { class: 'part', id: 'data' }, h('h2', {}, 'Синхронизация'),
       empty
         ? h('p', { class: fresh ? 'told' : '' }, `${fresh ? 'Аккаунт создан. ' : 'В облаке пока пусто. '}Теперь войдите в него в Nova: «Настройки», «Аккаунт». Она покажет ключ восстановления, сохраните его.`)
         : h('p', {}, 'Содержимое зашифровано. Здесь видно только количество записей, включая отметки об удалённых.'),
@@ -384,8 +387,7 @@ async function cabinet(fresh = false, problem = '') {
         ...(empty ? [] : Object.entries(NAMES).map(([k, name]) => fact(name, info.kinds[k] ?? 0))),
         fact('Занято', `${size(info.bytes)}`), fact('Открытых сеансов', info.sessions))),
     linkedPart(info),
-    twofaPart(user, info),
-    info.password ? changePassword(user) : firstPassword(user, vault),
+    h('div', { id: 'safety' }, twofaPart(user, info), info.password ? changePassword(user) : firstPassword(user, vault)),
     h('section', { class: 'part' }, h('h2', {}, 'Сеансы'),
       h('div', { class: 'links' },
         link('Выйти здесь', async () => {
@@ -424,6 +426,8 @@ async function begin() {
   const reply = new URLSearchParams(location.hash.slice(1));
   const answer = new URLSearchParams(location.search);
   const wantsNew = location.hash === '#new';
+  // Пункты меню в шапке ведут сразу к нужному разделу.
+  const place = ['#data', '#safety'].includes(location.hash) ? location.hash : null;
   if (location.hash || location.search) history.replaceState(null, '', location.pathname);
   if (reply.has('access_token')) keep(Object.fromEntries(reply));
   if (!answer.has('code') && !answer.has('error') && !signedIn()) return wantsNew ? signUp() : signIn();
@@ -431,6 +435,7 @@ async function begin() {
   try {
     if (answer.has('code') || answer.has('error')) await returned(answer);
     else await (reply.get('type') === 'recovery' ? reset() : cabinet(reply.get('type') === 'signup'));
+    if (place) document.querySelector(place)?.scrollIntoView();
   } catch (e) {
     if (e.status === 401 || e.status === 400) {
       keep(null);
