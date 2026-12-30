@@ -18,6 +18,7 @@
   <nav aria-label="Разделы">
     <a class="wide" href="#guard">Защита</a>
     <a class="wide" href="#sync">Синхронизация</a>
+    <a class="wide" href="updates.html">Обновления</a>
     <a href="account.html">Аккаунт</a>
   </nav>
 </header>
@@ -96,6 +97,26 @@
   <ul class="guard" id="rules" aria-live="polite"></ul>
 </section>
 
+<section class="band split" id="ways" data-way="stars">
+  <div>
+    <h2>Если прямая дорога закрыта</h2>
+    <p>Иногда сайт молчит, хотя с ним всё в порядке. У каждой вкладки Nova может быть своя дорога, а остальные пойдут как шли.</p>
+    <div class="choice" id="way" role="group" aria-label="Дорога вкладки">
+      <button data-way="straight" aria-pressed="false">Прямо</button>
+      <button data-way="tunnel" aria-pressed="false">Туннелем</button>
+      <button data-way="stars" aria-pressed="true">Через три звезды</button>
+    </div>
+    <p id="about" aria-live="polite">Сигнал проходит через три далёкие звезды, слой за слоем, как у луковицы. Каждая знает только соседнюю. Путь долгий, зато находится чаще. Невидимкой он не делает: сайт может узнать вас и по другим признакам.</p>
+  </div>
+  <svg class="map" viewBox="0 0 640 400" aria-hidden="true">
+    <g class="way straight"><path class="road" pathLength="100" d="M56 316L306 208"/><path class="light" pathLength="100" d="M56 316L306 208"/><path class="wall" d="M318 150Q344 204 326 262"/><path class="road lost" d="M346 190L584 88"/></g>
+    <g class="way tunnel"><path class="tube" d="M56 316C190 410 420 380 470 250S540 110 584 88"/><path class="road" pathLength="100" d="M56 316C190 410 420 380 470 250S540 110 584 88"/><path class="light" pathLength="100" d="M56 316C190 410 420 380 470 250S540 110 584 88"/></g>
+    <g class="way stars"><path class="road" pathLength="100" d="M56 316L164 96L328 292L452 60L584 88"/><path class="light" pathLength="100" d="M56 316L164 96L328 292L452 60L584 88"/><circle class="ring" cx="164" cy="96" r="30"/><circle class="ring" cx="164" cy="96" r="21"/><circle class="ring" cx="164" cy="96" r="12"/><circle class="dot" cx="164" cy="96" r="4"/><circle class="ring" cx="328" cy="292" r="30"/><circle class="ring" cx="328" cy="292" r="21"/><circle class="ring" cx="328" cy="292" r="12"/><circle class="dot" cx="328" cy="292" r="4"/><circle class="ring" cx="452" cy="60" r="30"/><circle class="ring" cx="452" cy="60" r="21"/><circle class="ring" cx="452" cy="60" r="12"/><circle class="dot" cx="452" cy="60" r="4"/></g>
+    <path class="end" transform="translate(56 316) scale(.2)" d="M0-100Q10.7-10.7 100 0 10.7 10.7 0 100-10.7 10.7-100 0-10.7-10.7 0-100Z"/><text x="56" y="362">вы</text>
+    <circle class="site" cx="584" cy="88" r="11"/><text x="584" y="132">сайт</text>
+  </svg>
+</section>
+
 <section class="band split" id="sync">
   <div>
     <h2>Синхронизация, которую не прочитать</h2>
@@ -126,6 +147,19 @@
   </dl>
 </section>
 
+<section class="band split" id="news">
+  <div>
+    <h2>Что нового</h2>
+    <p><span id="news-version">Версия 1.7</span>, <time id="news-date">30 декабря 2026</time></p>
+    <p><a href="updates.html">Все обновления</a></p>
+  </div>
+  <ul class="news" id="news-list">
+    <li>Своя дорога для одной вкладки: остальные и Windows ничего не заметят.</li>
+    <li>Визуализер звука движется по контуру вкладки, семь стилей.</li>
+    <li>На вкладке видно, какой дорогой она открыта.</li>
+  </ul>
+</section>
+
 <section class="band last">
   <div class="flare" aria-hidden="true"><svg class="star" viewBox="-100 -100 200 200" aria-hidden="true"><path d="M0-100Q10.7-10.7 100 0 10.7 10.7 0 100-10.7 10.7-100 0-10.7-10.7 0-100Z"/></svg><svg class="star" viewBox="-100 -100 200 200" aria-hidden="true"><path d="M0-100Q10.7-10.7 100 0 10.7 10.7 0 100-10.7 10.7-100 0-10.7-10.7 0-100Z"/></svg><svg class="star" viewBox="-100 -100 200 200" aria-hidden="true"><path d="M0-100Q10.7-10.7 100 0 10.7 10.7 0 100-10.7 10.7-100 0-10.7-10.7 0-100Z"/></svg><svg class="star" viewBox="-100 -100 200 200" aria-hidden="true"><path d="M0-100Q10.7-10.7 100 0 10.7 10.7 0 100-10.7 10.7-100 0-10.7-10.7 0-100Z"/></svg></div>
   <h2>Попробуйте Nova</h2>
@@ -138,6 +172,7 @@
 <footer class="foot">
   <span>Nova, браузер для Windows</span>
   <a href="https://github.com/senkyu777/nova-browser">Код на GitHub</a>
+  <a href="updates.html">Обновления</a>
   <a href="privacy.html">Какие данные хранятся</a>
 </footer>
 </body>

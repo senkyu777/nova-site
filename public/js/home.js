@@ -1,4 +1,5 @@
 import { RELEASES } from './config.js';
+import { dateOf, github, readNotes, versionOf } from './releases.js';
 import { seal } from './crypto.js';
 import { Contour } from './contour.js';
 import { calm, flash, pauseAway, reveal, scramble, shine, slider, spotlight, wave } from './motion.js';
@@ -120,6 +121,20 @@ function level(n, first = false) {
 levels.forEach((b, i) => b.addEventListener('click', () => level(i)));
 level(1, true);
 
+// ---------- Дороги вкладки ----------
+
+const WAYS = {
+  straight: 'Обычно её хватает: быстро и без остановок. Но бывает, что она обрывается на полпути, и сайт тут ни при чём.',
+  tunnel: 'Одна вкладка уходит в свой туннель и выходит в другой стране. Ключ от туннеля ваш, Nova его только хранит. Если он оборвётся, вкладка подождёт, а не выскочит наружу.',
+  stars: $('#about').textContent,
+};
+const ways = $$('#way button');
+ways.forEach((b) => b.addEventListener('click', () => {
+  press(ways, b);
+  $('#ways').dataset.way = b.dataset.way;
+  $('#about').textContent = WAYS[b.dataset.way];
+}));
+
 // ---------- Шифрование: та же функция, что защищает данные аккаунта ----------
 
 const key = crypto.getRandomValues(new Uint8Array(32));
@@ -137,22 +152,29 @@ if (crypto.subtle) encrypt();
 shine($('.pitch h1'), root.classList.contains('intro') ? 1900 : 500);
 $$('[data-download]').forEach(spotlight);
 slider($('.tabs'), 'aria-selected');
-for (const group of ['#themes', '#styles', '#levels']) slider($(group), 'aria-pressed');
+for (const group of ['#themes', '#styles', '#levels', '#way']) slider($(group), 'aria-pressed');
 reveal([
-  ...$$('.band h2, .split p, .split .choice, .cipher, .last .flare, .last .get, .last .note').map((el) => [el]),
+  ...$$('.band h2, .split p, .split .choice, .cipher, .map, .last .flare, .last .get, .last .note').map((el) => [el]),
   $$('.guard li'),
   $$('.more > div'),
+  [$('#news-list')],
 ]);
-pauseAway($('.hero'), $('.last'));
+pauseAway($('.hero'), $('#ways'), $('.last'));
 
 // ---------- Последняя версия ----------
 
 try {
-  const res = await fetch(`https://api.github.com/repos/${RELEASES}/releases/latest`, { signal: AbortSignal.timeout(8000) });
-  const release = res.ok ? await res.json() : null;
-  const file = release?.assets?.find((a) => /^Nova-Setup-[\d.]+\.exe$/.test(a.name));
+  const release = await github('releases/latest');
+  const file = release.assets?.find((a) => /^Nova-Setup-[\d.]+\.exe$/.test(a.name));
   if (file?.browser_download_url.startsWith(`https://github.com/${RELEASES}/releases/download/`)) {
     $$('[data-download]').forEach((a) => (a.href = file.browser_download_url));
-    $('[data-version]').textContent = `Версия ${release.tag_name.replace(/^v/, '')}, ${Math.round(file.size / 2 ** 20)} МБ`;
+    $('[data-version]').textContent = `Версия ${versionOf(release)}, ${Math.round(file.size / 2 ** 20)} МБ`;
+  }
+  // У маленьких выпусков с исправлениями новостей мало, для них на странице остаётся прошлый большой.
+  const items = readNotes(release.body).filter((p) => /^новое/i.test(p.title)).flatMap((p) => p.items).slice(0, 4);
+  if (versionOf(release) && items.length > 1) {
+    $('#news-version').textContent = `Версия ${versionOf(release)}`;
+    $('#news-date').textContent = dateOf(release);
+    $('#news-list').replaceChildren(...items.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
   }
 } catch { /* останется ссылка на страницу выпусков */ }

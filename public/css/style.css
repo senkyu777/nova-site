@@ -256,6 +256,41 @@ main { overflow-x: clip; }
 .row b { display: block; color: var(--text); font-weight: 500; }
 @media (max-width: 480px) { .me { gap: 16px; } .pick { width: 80px; height: 80px; } }
 
+/* ---------- Дороги вкладки ---------- */
+.map { width: 100%; height: auto; overflow: visible; }
+.map text { fill: var(--text-2); font-size: 17px; text-anchor: middle; }
+.map .end { fill: var(--accent); }
+.map .site { fill: var(--text); }
+.way { opacity: 0; transition: opacity .5s; }
+[data-way='straight'] .way.straight, [data-way='tunnel'] .way.tunnel, [data-way='stars'] .way.stars { opacity: 1; }
+.way path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.road { stroke: var(--accent); stroke-width: 1.5; opacity: .32; }
+.lost { stroke-dasharray: 2 12; }
+.wall { stroke: var(--text-2); stroke-width: 3; }
+.tube { stroke: var(--accent); stroke-width: 34; opacity: .13; }
+.light { stroke: var(--star); stroke-width: 4; stroke-dasharray: 5 195; stroke-dashoffset: 5; }
+.way.straight .light { animation: travel 2.2s ease-in infinite; }
+.way.tunnel .light { animation: travel 3.2s linear infinite; }
+.way.stars .light { animation: travel 5.5s linear infinite; }
+section:not([data-way='straight']) .way.straight .light, section:not([data-way='tunnel']) .way.tunnel .light, section:not([data-way='stars']) .way.stars .light { animation: none; }
+@keyframes travel { from { stroke-dashoffset: 5; } to { stroke-dashoffset: -100; } }
+.ring { fill: var(--accent); opacity: .12; }
+.dot { fill: var(--star); }
+
+/* ---------- Обновления ---------- */
+@media (max-width: 600px) { .map text { font-size: 28px; } }
+.news { padding-left: 1.2em; font-size: clamp(17px, 1.6vw, 20px); }
+.news li + li { margin-top: 16px; }
+.news li::marker { color: var(--accent); }
+.releases { margin-top: 56px; }
+.release { position: relative; padding: 0 0 56px 44px; }
+.release::before { content: ''; position: absolute; left: 10px; top: 34px; bottom: 0; width: 2px; background: linear-gradient(var(--glow), transparent); }
+.release > .star { position: absolute; left: 0; top: 6px; width: 22px; color: var(--accent); }
+.prose .release h2 { display: inline; margin: 0 14px 0 0; font-size: 26px; }
+.release time { color: var(--text-2); font-size: 15px; }
+.release h3 { margin-top: 20px; font: inherit; font-weight: 600; }
+.prose .release ul { margin-top: 6px; }
+
 /* ---------- Аватарка с меню в шапке ---------- */
 .top nav { align-items: center; }
 .top nav [hidden] { display: none; }
