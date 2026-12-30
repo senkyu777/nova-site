@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nova — браузер для Windows</title>
+<meta name="description" content="Браузер для Windows с темами, визуализером музыки вокруг вкладки, блокировкой рекламы и зашифрованной синхронизацией.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/theme.js"></script>
+<script type="module" src="js/home.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">К содержанию</a>
+<header class="top">
+  <a class="brand" href="./"><svg class="star" viewBox="-100 -100 200 200" aria-hidden="true"><path d="M0-100Q10.7-10.7 100 0 10.7 10.7 0 100-10.7 10.7-100 0-10.7-10.7 0-100Z"/></svg> Nova</a>
+  <nav aria-label="Разделы">
+    <a class="wide" href="#guard">Защита</a>
+    <a class="wide" href="#sync">Синхронизация</a>
+    <a href="account.html">Аккаунт</a>
+  </nav>
+</header>
+<main id="main">
+<section class="hero">
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <div class="pitch">
+    <h1>Nova</h1>
+    <div class="say">
+      <p>Браузер для Windows, в котором вкладка движется в ритм музыки, а цвета и форму окна выбираете вы.</p>
+      <div class="get">
+        <a class="button" data-download href="https://github.com/senkyu777/nova-browser/releases/latest">Скачать для Windows</a>
+        <small data-version>Бесплатно, аккаунт не нужен</small>
+      </div>
+    </div>
+  </div>
+
+  <div class="window">
+    <div class="tabs" role="tablist" aria-label="Вкладки примера">
+      <button class="tab" role="tab" id="t0" aria-controls="v0" aria-selected="true"><canvas aria-hidden="true"></canvas><i></i><span>Ночной эфир</span></button>
+      <button class="tab" role="tab" id="t1" aria-controls="v1" aria-selected="false" tabindex="-1"><i></i><span>Новая вкладка</span></button>
+      <button class="tab" role="tab" id="t2" aria-controls="v2" aria-selected="false" tabindex="-1"><i></i><span>Режим чтения</span></button>
+    </div>
+    <div class="address"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9 8 11 4.6-2 8-6 8-11V5z"/></svg><span id="where">ночной-эфир.пример</span></div>
+    <div class="view">
+      <div class="player" role="tabpanel" id="v0" aria-labelledby="t0">
+        <button class="play" id="play" aria-pressed="false" aria-label="Включить музыку">
+          <svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5v17l14-8.5z"/></svg>
+          <svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg>
+        </button>
+        <div>
+          <h2>Включите и посмотрите на вкладку</h2>
+          <p>Мелодию сочиняет эта страница, а контур рисуется по её настоящему звуку. В Nova так же двигается вкладка с любой музыкой или видео.</p>
+          <div class="choice" id="styles" role="group" aria-label="Стиль визуализера">
+            <button data-style="wave" aria-pressed="true">Волна</button>
+            <button data-style="bars" aria-pressed="false">Столбики</button>
+            <button data-style="pulse" aria-pressed="false">Неоновый пульс</button>
+            <button data-style="rainbow" aria-pressed="false">Радуга</button>
+          </div>
+        </div>
+      </div>
+      <div class="start" role="tabpanel" id="v1" aria-labelledby="t1" hidden>
+        <svg class="star" viewBox="-100 -100 200 200" aria-hidden="true"><path d="M0-100Q10.7-10.7 100 0 10.7 10.7 0 100-10.7 10.7-100 0-10.7-10.7 0-100Z"/></svg>
+        <div class="search">Поиск или адрес сайта</div>
+      </div>
+      <div class="article" role="tabpanel" id="v2" aria-labelledby="t2" hidden>
+        <h2>Статья без лишнего</h2>
+        <p>В режиме чтения остаются только текст и картинки. Меню, баннеры и всплывающие окна исчезают.</p>
+        <p>Если музыка играет в соседней вкладке, контур продолжает двигаться вокруг неё, и сразу видно, откуда звук.</p>
+      </div>
+    </div>
+  </div>
+  <div class="themes" id="themes" role="group" aria-label="Тема сайта и примера">
+    <button data-set="dark"><i data-theme="dark"></i>Тёмная</button>
+    <button data-set="light"><i data-theme="light"></i>Светлая</button>
+    <button data-set="space"><i data-theme="space"></i>Космос</button>
+    <button data-set="sunset"><i data-theme="sunset"></i>Закат</button>
+    <button data-set="forest"><i data-theme="forest"></i>Лес</button>
+    <button data-set="ocean"><i data-theme="ocean"></i>Океан</button>
+  </div>
+</section>
+
+<section class="band split" id="guard">
+  <div>
+    <h2>Защита, которую можно ослабить</h2>
+    <p>Рекламу и трекеры Nova блокирует сама, без расширений. Если сайт ломается, выключите защиту только для него: щит в адресной строке.</p>
+    <div class="choice" id="levels" role="group" aria-label="Уровень защиты">
+      <button data-level="0" aria-pressed="false">Строгий</button>
+      <button data-level="1" aria-pressed="true">Обычный</button>
+      <button data-level="2" aria-pressed="false">Минимальный</button>
+    </div>
+  </div>
+  <ul class="guard" id="rules" aria-live="polite"></ul>
+</section>
+
+<section class="band split" id="sync">
+  <div>
+    <h2>Синхронизация, которую не прочитать</h2>
+    <p>Закладки, пароли, темы и настройки шифруются на вашем компьютере. Ключ получается из пароля, а сам пароль на сервер не уходит.</p>
+    <p>Поэтому сохраните ключ восстановления: без него и без пароля данные в облаке не откроет никто, даже мы.</p>
+    <p><a href="account.html#new">Создать аккаунт</a></p>
+  </div>
+  <div class="cipher">
+    <label for="plain">Напишите что-нибудь, как в закладке</label>
+    <input id="plain" type="text" maxlength="80" value="Рецепт бабушкиного пирога" autocomplete="off">
+    <span class="cap">Это увидит сервер</span>
+    <output id="sealed" for="plain"></output>
+  </div>
+</section>
+
+<section class="band">
+  <h2>Что ещё внутри</h2>
+  <dl class="more">
+    <div><dt>Две вкладки рядом</dt><dd>Сайты делят окно пополам, границу можно двигать.</dd></div>
+    <div><dt>Группы вкладок</dt><dd>Свой цвет и имя, сворачиваются одним щелчком.</dd></div>
+    <div><dt>Спящие вкладки</dt><dd>Забытые выгружаются из памяти. Музыка и набранный текст не прерываются.</dd></div>
+    <div><dt>Громкость по вкладкам</dt><dd>Сделайте тише один сайт, не трогая остальные.</dd></div>
+    <div><dt>Командная строка</dt><dd>Ctrl+K находит команду, вкладку или адрес.</dd></div>
+    <div><dt>Переезд из Chrome и Edge</dt><dd>Мастер перенесёт закладки и историю, а пароли возьмёт из вашего файла.</dd></div>
+    <div><dt>Расширения Chrome</dt><dd>Ставятся из магазина. Работают не все, и Nova предупредит об этом до установки.</dd></div>
+    <div><dt>Свои темы</dt><dd>Соберите из шести цветов. Нечитаемые сочетания Nova поправит сама.</dd></div>
+    <div><dt>Код на виду</dt><dd>Как устроен браузер, можно посмотреть <a href="https://github.com/senkyu777/nova-browser">на GitHub</a>.</dd></div>
+  </dl>
+</section>
+
+<section class="band last">
+  <svg class="star" viewBox="-100 -100 200 200" aria-hidden="true"><path d="M0-100Q10.7-10.7 100 0 10.7 10.7 0 100-10.7 10.7-100 0-10.7-10.7 0-100Z"/></svg>
+  <h2>Попробуйте Nova</h2>
+  <div class="get">
+    <a class="button" data-download href="https://github.com/senkyu777/nova-browser/releases/latest">Скачать для Windows</a>
+  </div>
+  <p class="note">Для Windows 10 и 11, 64 бита. У установщика пока нет платной цифровой подписи, поэтому Windows может показать предупреждение SmartScreen: «Подробнее», затем «Выполнить в любом случае». Скачивайте Nova только отсюда или с GitHub.</p>
+</section>
+</main>
+<footer class="foot">
+  <span>Nova, браузер для Windows</span>
+  <a href="https://github.com/senkyu777/nova-browser">Код на GitHub</a>
+  <a href="privacy.html">Какие данные хранятся</a>
+</footer>
+</body>
+</html>

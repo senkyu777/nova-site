@@ -1,0 +1,64 @@
+import { createClient } from '@libsql/client';
+
+// Записи синхронизации зашифрованы на компьютере человека: сервер видит только
+// их вид, размер и время изменения.
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    pass TEXT NOT NULL,
+    confirmed INTEGER NOT NULL,
+    created INTEGER NOT NULL,
+    rev INTEGER NOT NULL DEFAULT 0,
+    bytes INTEGER NOT NULL DEFAULT 0
+  )`,
+  `CREATE TABLE IF NOT EXISTS sessions (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    access TEXT NOT NULL UNIQUE,
+    access_until INTEGER NOT NULL,
+    refresh TEXT NOT NULL UNIQUE,
+    refresh_until INTEGER NOT NULL,
+    recovery_until INTEGER NOT NULL DEFAULT 0
+  )`,
+  `CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id)`,
+  `CREATE TABLE IF NOT EXISTS links (
+    token TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    type TEXT NOT NULL,
+    redirect TEXT NOT NULL,
+    until INTEGER NOT NULL,
+    pass TEXT
+  )`,
+  `CREATE TABLE IF NOT EXISTS vault (user_id TEXT PRIMARY KEY, wrapped TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS items (
+    user_id TEXT NOT NULL,
+    id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    data TEXT NOT NULL,
+    time INTEGER NOT NULL,
+    rev INTEGER NOT NULL,
+    PRIMARY KEY (user_id, id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS items_rev ON items (user_id, rev)`,
+  // Занятое место считает сама база, поэтому оно не разойдётся с записями.
+  `CREATE TRIGGER IF NOT EXISTS items_add AFTER INSERT ON items BEGIN
+    UPDATE users SET bytes = bytes + length(new.data) WHERE id = new.user_id; END`,
+  `CREATE TRIGGER IF NOT EXISTS items_edit AFTER UPDATE OF data ON items BEGIN
+    UPDATE users SET bytes = bytes + length(new.data) - length(old.data) WHERE id = new.user_id; END`,
+  `CREATE TRIGGER IF NOT EXISTS items_drop AFTER DELETE ON items BEGIN
+    UPDATE users SET bytes = bytes - length(old.data) WHERE id = old.user_id; END`,
+];
+
+export async function openDb(url, authToken) {
+  const client = createClient({ url, authToken, intMode: 'number' });
+  await client.batch(SCHEMA, 'write');
+  return {
+    all: async (sql, ...args) => (await client.execute({ sql, args })).rows,
+    one: async (sql, ...args) => (await client.execute({ sql, args })).rows[0] ?? null,
+    run: async (sql, ...args) => (await client.execute({ sql, args })).rowsAffected,
+    /** Всё или ничего. */
+    batch: (list) => client.batch(list.map(([sql, ...args]) => ({ sql, args })), 'write'),
+    close: () => client.close(),
+  };
+}
