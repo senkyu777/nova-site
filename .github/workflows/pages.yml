@@ -13,12 +13,14 @@ concurrency:
   group: pages
 jobs:
   publish:
-    runs-on: ubuntu-24.04-arm
+    runs-on: windows-latest
     timeout-minutes: 10
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
+      # Без этого Git в Windows меняет концы строк.
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v7
       - run: node scripts/mirror.mjs mirror
       - uses: actions/configure-pages@v6
