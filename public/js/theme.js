@@ -16,9 +16,16 @@ if (document.documentElement.lang === 'ru') {
   document.documentElement.classList.add('wait');
   setTimeout(() => document.documentElement.classList.remove('wait'), 4000);
 }
+// Движение: как в системе, пока человек не выбрал на сайте сам.
+let still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+try {
+  const own = localStorage.getItem('nova-motion');
+  if (own) still = own === 'off';
+} catch { /* хранилище закрыто */ }
+document.documentElement.classList.add(still ? 'calm' : 'moves');
 // Заставка со звёздами: один раз за посещение.
 try {
-  if (!sessionStorage.getItem('nova-intro') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (!sessionStorage.getItem('nova-intro') && !still) {
     document.documentElement.classList.add('intro');
   }
   sessionStorage.setItem('nova-intro', '1');

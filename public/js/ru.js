@@ -162,7 +162,7 @@ export default {
   "IP address": "IP-адрес",
   "The address you signed in from is stored encrypted while the session is open. The server finds the country using its own copy of a directory and doesn’t send the address to anyone. The address is also kept in memory for up to an hour to stop password guessing. If two-step sign-in is on, a fingerprint of the address stays in the database for up to 10 minutes, so that only your network is allowed in. The companies that host the site and the database may keep their own logs.": "Адрес, с которого вы вошли, хранится зашифрованным, пока открыт сеанс. Страну сервер находит по своей копии справочника и никому адрес не отправляет. Ещё адрес до часа держится в памяти, чтобы останавливать подбор паролей. Если включён двухэтапный вход, в базе до 10 минут лежит его отпечаток, чтобы разрешить вход только из вашей сети. Компании, у которых размещены сайт и база, могут вести свои журналы.",
   "On this site": "На этом сайте",
-  "No ads, no analytics, no cookies. Your theme and language are saved in the browser. You stay signed in while the tab is open, or for up to 90 days since your last visit if you ticked “Remember me”. Emails are sent by Brevo, which sees your email address. The page asks GitHub for the latest version number.": "Нет рекламы, счётчиков и cookie. В браузере сохраняются выбранные тема и язык. Вход действует, пока открыта вкладка, а с галочкой «Запомнить меня» до 90 дней с последнего посещения. Письма отправляет сервис Brevo, он видит вашу почту. Номер последней версии страница узнаёт у GitHub.",
+  "No ads, no analytics, no cookies. Your theme, language and animation choice are saved in the browser. You stay signed in while the tab is open, or for up to 90 days since your last visit if you ticked “Remember me”. Emails are sent by Brevo, which sees your email address. The page asks GitHub for the latest version number.": "Нет рекламы, счётчиков и cookie. В браузере сохраняются тема, язык и выбор анимаций. Вход действует, пока открыта вкладка, а с галочкой «Запомнить меня» до 90 дней с последнего посещения. Письма отправляет сервис Brevo, он видит вашу почту. Номер последней версии страница узнаёт у GitHub.",
   "How to delete it": "Как удалить",
   "In <a href=\"account.html\">your account</a>, choose “Delete account”. You’ll need your password, if you have one, and a code from an email. You can still get the account back for a week, then your email address, profile and all entries are erased. The data on your computer stays.": "В <a href=\"account.html\">аккаунте</a> нажмите «Удалить аккаунт». Понадобятся пароль и код из письма, если они у вас есть. Неделю аккаунт ещё можно вернуть, потом почта, профиль и все записи стираются. Данные на вашем компьютере остаются.",
   "Blocks ads and trackers": "Блокировка рекламы и трекеров",
@@ -395,4 +395,9 @@ export default {
   "Installing": "Установка",
   "Websites": "Сайты",
   "Didn’t find your answer? <a href=\"https://github.com/senkyu777/nova-browser/issues\">Ask on GitHub</a>.": "Не нашли ответа? <a href=\"https://github.com/senkyu777/nova-browser/issues\">Спросите на GitHub</a>.",
+  "Animations are off in your system settings, so the page stands still.": "В настройках системы выключены анимации, поэтому страница не двигается.",
+  "Turn on here": "Включить здесь",
+  "Leave it still": "Оставить так",
+  "Turn animations on": "Включить анимации",
+  "Turn animations off": "Выключить анимации",
 };

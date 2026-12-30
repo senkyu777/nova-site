@@ -47,6 +47,13 @@ button.setAttribute('aria-controls', menu.id);
 const box = el('div', { className: 'account', hidden: true }, button, menu);
 nav.append(box);
 
+// Анимации можно включить или выключить на любой странице, даже вопреки настройке системы.
+const motion = el('button', { type: 'button', onclick: () => calm.choose(calm.matches) });
+const nameMotion = () => { motion.textContent = calm.matches ? t('Turn animations on') : t('Turn animations off'); };
+nameMotion();
+calm.addEventListener('change', nameMotion);
+document.querySelector('.foot span')?.after(motion);
+
 /** Кнопки выбора языка. Они есть в шапке каждой страницы и в кабинете. */
 export function langButtons(short = false) {
   const group = el('div', { className: short ? 'langs' : 'choice', role: 'group', ariaLabel: t('Site language') });

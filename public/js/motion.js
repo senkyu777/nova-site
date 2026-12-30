@@ -1,5 +1,24 @@
 // Анимации страницы. Без них всё остаётся на месте и видно: они только добавляются сверху.
-export const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const system = matchMedia('(prefers-reduced-motion: reduce)');
+const own = () => { try { return localStorage.getItem('nova-motion'); } catch { return null; } };
+/** Спокойный вид: без движения, но с мягкими проявлениями. Класс до отрисовки ставит theme.js. */
+class Calm extends EventTarget {
+  get matches() { return document.documentElement.classList.contains('calm'); }
+  /** Движение выключено в системе, а на сайте человек ещё не выбирал. */
+  get bySystem() { return system.matches && !own(); }
+  /** Сценки готовятся при загрузке, поэтому страница открывается заново. */
+  choose(moving) {
+    try { localStorage.setItem('nova-motion', moving ? 'on' : 'off'); } catch { return; }
+    location.reload();
+  }
+}
+export const calm = new Calm();
+system.addEventListener('change', () => {
+  if (own()) return;
+  document.documentElement.classList.toggle('calm', system.matches);
+  document.documentElement.classList.toggle('moves', !system.matches);
+  calm.dispatchEvent(new Event('change'));
+});
 const OUT = 'cubic-bezier(.2, .7, .2, 1)';
 
 const make = (tag, className) => {
@@ -62,7 +81,6 @@ export function slider(group, attribute) {
 
 /** Блоки ниже экрана проявляются один раз, соседние по очереди. */
 export function reveal(groups) {
-  if (calm.matches) return;
   const order = new Map();
   const seen = new IntersectionObserver((entries) => {
     let n = 0;
@@ -71,7 +89,8 @@ export function reveal(groups) {
       seen.unobserve(target);
       target.style.opacity = '';
       const delay = order.get(target) === null ? 0 : n++ * 70;
-      target.animate([{ opacity: 0, translate: '0 26px' }, { opacity: 1, translate: '0 0' }], { duration: 750, delay, easing: OUT, fill: 'backwards' });
+      const from = calm.matches ? '0 0' : '0 26px';
+      target.animate([{ opacity: 0, translate: from }, { opacity: 1, translate: '0 0' }], { duration: 750, delay, easing: OUT, fill: 'backwards' });
     }
   }, { rootMargin: '0px 0px -8% 0px' });
   for (const list of groups) {

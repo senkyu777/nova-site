@@ -1,3 +1,5 @@
+// Застывшая падающая звезда для спокойного вида.
+const STILL = { still: true, x: 0.42, y: 0.03, side: 1 };
 const between = (a, b) => a + Math.random() * (b - a);
 
 /** Небо: при открытии звёзды складываются в логотип и разлетаются, дальше изредка падает звезда. */
@@ -88,9 +90,9 @@ export class Sky {
       ctx.arc(x, y, s.r * (1 + pull * 0.5), 0, 7);
       ctx.fill();
     });
-    if (this.meteor) {
-      const m = this.meteor;
-      const t = (now - m.t) / 900;
+    const m = this.meteor ?? (this.calm.matches ? STILL : null);
+    if (m) {
+      const t = m.still ? 0.5 : (now - m.t) / 900;
       if (t >= 1) this.meteor = null;
       else if (t > 0) {
         const [x, y] = [m.x * w + m.side * t * 420, m.y * h + t * 230];

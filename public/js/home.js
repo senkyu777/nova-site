@@ -34,6 +34,18 @@ themes.forEach((b) => b.addEventListener('click', () => {
   });
 }));
 
+// ---------- Движение выключено в системе ----------
+
+if (calm.bySystem) {
+  const pick = (text, moving) => Object.assign(document.createElement('button'), { type: 'button', textContent: text, onclick: () => calm.choose(moving) });
+  const note = Object.assign(document.createElement('div'), { className: 'still-note' });
+  note.append(
+    Object.assign(document.createElement('span'), { textContent: t('Animations are off in your system settings, so the page stands still.') }),
+    pick(t('Turn on here'), true), pick(t('Leave it still'), false),
+  );
+  $('#themes').after(note);
+}
+
 // ---------- Вкладки ----------
 
 const tabs = $$('.tab');
@@ -157,8 +169,8 @@ async function encrypt() {
   const text = await seal(key, JSON.stringify({ k: '1', v: $('#plain').value }), 'demo');
   if (mine !== turn) return;
   scramble($('#sealed'), text);
-  $('#parcel').textContent = $('#plain').value || t('Empty');
-  $('#parcel-sealed').textContent = text;
+  for (const b of $$('.parcel .plain')) b.textContent = $('#plain').value || t('Empty');
+  for (const b of $$('.parcel .sealed')) b.textContent = text;
 }
 $('#plain').addEventListener('input', encrypt);
 if (crypto.subtle) encrypt();

@@ -519,10 +519,45 @@ section:not([data-way='straight']) .way.straight .light, section:not([data-way='
   .more { grid-template-columns: 1fr; gap: 28px; }
   .get .button { width: 100%; }
 }
+/* ---------- Спокойный вид: движения нет, но у каждой сценки есть законченный кадр ---------- */
+/* Без скриптов выбор на сайте недоступен, тогда решает система. */
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  *, ::before, ::after { transition-duration: .01ms !important; animation: none !important; }
+  html:not(.moves) { scroll-behavior: auto; }
+  html:not(.moves) *, html:not(.moves) *::before, html:not(.moves) *::after { animation: none !important; }
 }
+.calm { scroll-behavior: auto; }
+.calm *, .calm *::before, .calm *::after { animation: none !important; transition-property: opacity, color, background-color, border-color, box-shadow !important; }
+.calm .tab[aria-selected='true'] { box-shadow: 0 0 0 1.5px var(--accent), 0 0 26px -2px var(--glow); }
+.calm .aura { opacity: .8; }
+.calm .play::before { opacity: .2; transform: scale(1.22); }
+.calm .play::after { opacity: .1; transform: scale(1.46); }
+.calm .flare .star:nth-child(2) { opacity: .24; transform: scale(1.7); }
+.calm .flare .star:nth-child(3) { opacity: .13; transform: scale(2.6); }
+.calm .flare .star:nth-child(4) { opacity: .07; transform: scale(3.6); }
+.parcel + .parcel { display: none; }
+.calm .parcel + .parcel { display: block; }
+.calm .parcel:nth-child(2) { transform: translateX(35%); }
+.calm .parcel:nth-child(3) { transform: translateX(70%); }
+@media (max-width: 700px) { .calm .parcel:nth-child(2) { transform: translateX(27%); } .calm .parcel:nth-child(3) { transform: translateX(54%); } }
+.calm .parcel:nth-child(2) .plain { opacity: 0; }
+.calm .parcel:nth-child(2) .sealed { opacity: 1; }
+.calm .way .light { stroke-dashoffset: -42; }
+.calm .m-split .mini i { transform: scaleX(.6); }
+.calm .m-split .mini i + i { transform: scaleX(1.4); }
+.calm .m-split .mini u { transform: translateX(calc(10.8px - 20cqw)); }
+.calm .m-sleep .mini i { opacity: .28; }
+.calm .m-sleep .mini b { opacity: .6; }
+.calm .m-sleep .mini b:nth-of-type(2) { opacity: .8; transform: translateY(-14px); }
+.calm .m-sleep .mini b:nth-of-type(3) { opacity: 1; transform: translateY(-32px); }
+.calm .m-move .mini i { opacity: .45; transform: translateX(32%); }
+.calm .m-move .mini i:nth-of-type(2) { opacity: .7; transform: translateX(47%); }
+.calm .m-move .mini i:nth-of-type(3) { opacity: 1; transform: translateX(62%); }
+.calm .m-back .mini i:nth-child(2) { transform: none; clip-path: polygon(38% 0, 100% 0, 100% 100%, 30% 100%); }
+.calm .m-back .mini i:nth-child(3) { transform: none; clip-path: polygon(70% 0, 100% 0, 100% 100%, 62% 100%); }
+.still-note { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 18px; margin: 26px auto 0; color: var(--text-2); font-size: 15px; text-align: center; }
+.still-note button, .foot button { min-height: 32px; font-size: 15px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+.still-note button { color: var(--accent); }
+.foot button { min-height: 0; line-height: inherit; }
 
 /* ---------- Сеансы и удаление ---------- */
 .visit > span:first-child { flex-basis: 220px; }
