@@ -9,8 +9,8 @@ const time = (at) => new Date(at).toISOString().slice(11, 16);
 const country = (code, lang) => (code ? new Intl.DisplayNames(lang, { type: 'region' }).of(code) : '');
 
 const CODE = {
-  en: { login: 'Your Nova sign-in code', enable: 'Your code to turn on two-step sign-in for Nova', delete: 'Your code to delete your Nova account' },
-  ru: { login: 'Код для входа в Nova', enable: 'Код, чтобы включить двухэтапный вход в Nova', delete: 'Код, чтобы удалить аккаунт Nova' },
+  en: { login: 'Your Nova sign-in code', enable: 'Your code to turn on two-step sign-in for Nova', delete: 'Your code to delete your Nova account', reveal: 'Your code to view saved passwords in Nova' },
+  ru: { login: 'Код для входа в Nova', enable: 'Код, чтобы включить двухэтапный вход в Nova', delete: 'Код, чтобы удалить аккаунт Nova', reveal: 'Код, чтобы посмотреть сохранённые пароли в Nova' },
 };
 
 /** Каждое письмо: [тема, текст]. */

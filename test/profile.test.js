@@ -160,3 +160,21 @@ test('подпись для Apple проверяется её открытым �
   assert.ok(verify('sha256', Buffer.from(`${head}.${body}`), { key: publicKey, dsaEncoding: 'ieee-p1363' }, Buffer.from(sign, 'base64url')));
   assert.equal(JSON.parse(Buffer.from(body, 'base64url')).sub, 'app');
 });
+
+test('код для просмотра паролей в Nova', async (t) => {
+  const { call, inbox, token } = await withTwofa(t);
+  assert.equal((await call('POST', '/nova/reveal', { body: {} })).status, 401);
+  const ask = async () => ({ id: (await call('POST', '/nova/reveal', { token, body: {} })).json.id, ...inbox.pop() });
+  const send = (id, code) => call('PUT', '/nova/reveal', { token, body: { id, code } });
+  const wrong = (code) => (code === '000000' ? '111111' : '000000');
+  const first = await ask();
+  assert.match(JSON.stringify(first), /парол|passwords/);
+  assert.doesNotMatch(JSON.stringify(first), /undefined/);
+  assert.equal((await send(first.id, wrong(first.code))).json.error_code, 'code_wrong');
+  assert.equal((await call('PUT', '/nova/delete', { token, body: { id: first.id, code: first.code } })).json.error_code, 'code_expired', 'код годится только для паролей');
+  assert.equal((await send(first.id, first.code)).status, 204);
+  assert.equal((await send(first.id, first.code)).json.error_code, 'code_expired', 'код одноразовый');
+  const second = await ask();
+  for (let i = 0; i < 5; i++) assert.equal((await send(second.id, wrong(second.code))).json.error_code, 'code_wrong');
+  assert.equal((await send(second.id, second.code)).json.error_code, 'code_expired', 'попыток пять');
+});

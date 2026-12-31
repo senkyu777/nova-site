@@ -699,6 +699,12 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
     await db.run('UPDATE users SET twofa = 0 WHERE id = ?', req.me.id);
     return reply.code(204).send();
   });
+  // Nova показывает сохранённые пароли только после кода. Сами пароли сюда не приходят.
+  app.post('/nova/reveal', mine, async (req) => ({ id: await sendCode(req, req.me, 'reveal') }));
+  app.put('/nova/reveal', mine, async (req, reply) => {
+    if ((await useCode(req.body?.id, req.body?.code, 'reveal')) !== req.me.id) refuse(400, 'code_wrong', 'Код не подошёл');
+    return reply.code(204).send();
+  });
   // Удаление: пароль, потом код из письма, потом неделя на раздумья.
   app.post('/nova/delete', mine, async (req) => {
     if (req.me.pass) await confirmPassword(req);
