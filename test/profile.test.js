@@ -95,6 +95,7 @@ test('вход через Google создаёт аккаунт и находит
   assert.equal((await trade(call, await google(t, call, { ...anna, email: 'new@gmail.com' }))).json.user.id, s.user.id);
   const token = s.access_token;
   const info = (await call('GET', '/nova/summary', { token })).json;
+  assert.equal(s.created, true, 'сайт предложит выбрать ник');
   assert.deepEqual([info.nick, info.password, info.linked], ['Анна', false, { google: 'anna@gmail.com' }]);
   for (const password of ['', auth('a')]) assert.notEqual((await login(call, 'anna@gmail.com', { password })).status, 200);
   assert.equal((await call('DELETE', '/nova/link?provider=google', { token })).json.error_code, 'last_login');

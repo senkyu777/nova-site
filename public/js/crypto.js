@@ -13,11 +13,20 @@ async function derive(key, purpose) {
   return new Uint8Array(await crypto.subtle.deriveBits(params, base, 256));
 }
 
+const stretch = (password, salt) => scryptAsync(bytes(password.normalize('NFKC')), salt, { N: 2 ** 17, r: 8, p: 1, dkLen: 32 });
+
 /** auth уходит на сервер вместо пароля, wrap не покидает эту страницу. */
 export async function passwordKeys(email, password) {
   const salt = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes(`nova:${email.trim().toLowerCase()}`)));
-  const master = await scryptAsync(bytes(password.normalize('NFKC')), salt, { N: 2 ** 17, r: 8, p: 1, dkLen: 32 });
+  const master = await stretch(password, salt);
   return { auth: `Nv1!${toB64url(await derive(master, 'auth'))}`, wrap: await derive(master, 'wrap') };
+}
+
+/** Ключ для входа по нику. Соль случайная, поэтому почту по ней не узнать, а данные он не открывает. */
+export const nickAuth = async (salt, password) => `Nv1!${toB64url(await derive(await stretch(password, bytes(`nova-nick:${salt}`)), 'nick'))}`;
+export async function newNickAuth(password) {
+  const salt = toB64url(crypto.getRandomValues(new Uint8Array(32)));
+  return { salt, password: await nickAuth(salt, password) };
 }
 
 const aes = (key, use) => crypto.subtle.importKey('raw', key, 'AES-GCM', false, [use]);

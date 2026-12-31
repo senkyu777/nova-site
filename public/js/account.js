@@ -5,7 +5,7 @@ import { drawFace, langButtons, remember } from './header.js';
 import { lang, locale, t } from './lang.js';
 import { calm, slider } from './motion.js';
 import { hideEmail, hideIp, secret, secretEmail } from './secret.js';
-import { byPassword, byRecovery, openByPassword, openByRecovery, pack, passwordKeys } from './crypto.js';
+import { byPassword, byRecovery, newNickAuth, nickAuth, openByPassword, openByRecovery, pack, passwordKeys } from './crypto.js';
 
 const card = document.getElementById('card');
 const MIN = 10;
@@ -29,6 +29,7 @@ function field(label, name, props, hint) {
     hint ? h('small', { id: `${id}h` }, hint) : null);
 }
 const email = (value = '') => field(t('Email'), 'email', { type: 'email', autocomplete: 'username', maxlength: 254, value });
+const nickname = (value = '') => field(t('Nickname'), 'nick', { type: 'text', autocomplete: 'nickname', minlength: 2, maxlength: 32, pattern: '[^@]*', title: t('Without the @ sign'), spellcheck: 'false', value }, t('2 to 32 characters. You can sign in with it instead of your email.'));
 const password = (label, name, fresh, hint) => field(label, name, { type: 'password', autocomplete: fresh ? 'new-password' : 'current-password', ...(fresh ? { minlength: MIN } : {}) }, hint);
 const link = (text, onclick) => h('button', { class: 'link', type: 'button', onclick }, text);
 
@@ -109,6 +110,7 @@ function otherWays() {
 async function returned(reply) {
   show(false, h('p', { role: 'status' }, t('Signing you in…')));
   const saved = comeBack();
+  let created = false;
   let problem = reply.has('error') ? new ApiError(reply.get('error'), 400) : null;
   if (!problem && !saved) problem = new ApiError('flow_state_not_found', 400);
   const body = { auth_code: reply.get('code'), code_verifier: saved?.verifier };
@@ -119,26 +121,39 @@ async function returned(reply) {
   }
   try {
     if (problem) throw problem;
-    keep(await open('POST', '/auth/v1/token?grant_type=pkce', body), saved.stay === true);
+    const reply = await open('POST', '/auth/v1/token?grant_type=pkce', body);
+    keep(reply, saved.stay === true);
+    created = reply.created === true;
   } catch (e) {
     const text = e.code === 'user_already_exists' ? t('There’s already an account with this email. Sign in with your password and link the service in your account') : e.message;
     return signIn('', text);
   }
-  return cabinet();
+  return cabinet(created, '', created);
 }
 
 // ---------- Вход ----------
 
 const code = () => field(t('Code from the email'), 'code', { type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', pattern: '\\s*\\d{3}\\s?\\d{3}\\s*', maxlength: 9, title: t('Six digits'), class: 'code' });
 
-function askCode(mail, id) {
+/** Вошли по почте в аккаунт, где вход по нику ещё не готов: готовим его, пока пароль под рукой. */
+async function readyNick(login, auth, pass) {
+  if (!login.includes('@')) return;
+  try {
+    if ((await mine('GET', '/nova/summary')).byNick === 'once') await mine('POST', '/nova/by-nick', { password: auth, by_nick: await newNickAuth(pass) });
+  } catch (e) { console.error(e); /* войти это не мешает, получится в следующий раз */ }
+}
+
+function askCode(login, id, ready) {
   const input = code();
-  show(false, h('h1', {}, t('Enter the code')), h('p', {}, t('We sent a code to {0}. It works for 10 minutes. If you don’t see the email, check your spam folder.', hideEmail(mail))),
+  show(false, h('h1', {}, t('Enter the code')), h('p', {}, login.includes('@')
+    ? t('We sent a code to {0}. It works for 10 minutes. If you don’t see the email, check your spam folder.', hideEmail(login))
+    : t('We sent a code to your email. It works for 10 minutes. If you don’t see the email, check your spam folder.')),
     form(t('Sign in'), async (v) => {
       keep(await open('POST', '/nova/mfa', { id, code: v.code }), staying);
+      await ready();
       await cabinet();
     }, [input]),
-    h('div', { class: 'links' }, link(t('Back to sign-in'), () => signIn(mail))));
+    h('div', { class: 'links' }, link(t('Back to sign-in'), () => signIn(login))));
   input.querySelector('input').focus();
 }
 
@@ -150,16 +165,24 @@ const rememberMe = () => {
     h('small', { id: 'stay-hint', class: 'hint' }, t('You’ll stay signed in in this browser. Don’t use this on a shared computer')));
 };
 
-function signIn(mail = '', problem = '') {
+function signIn(known = '', problem = '') {
   history.replaceState(null, '', location.pathname);
   show(false, h('h1', {}, t('Sign in to Nova')), problem ? h('p', { class: 'told bad', role: 'alert' }, problem) : null,
     form(t('Sign in'), async (v) => {
-      const { auth } = await passwordKeys(v.email, v.password);
-      const reply = await open('POST', '/auth/v1/token?grant_type=password', { email: v.email, password: auth, code: true });
-      if (reply.mfa) return void askCode(v.email, reply.mfa);
+      const login = v.login.trim();
+      const isEmail = login.includes('@');
+      const auth = isEmail
+        ? (await passwordKeys(login, v.password)).auth
+        : await nickAuth((await open('POST', '/nova/salt', { nick: login })).salt, v.password);
+      const reply = await open('POST', '/auth/v1/token?grant_type=password', { [isEmail ? 'email' : 'nick']: login, password: auth, code: true }).catch((e) => {
+        throw e.code === 'invalid_credentials' && !isEmail ? new Told(t('Wrong nickname or password')) : e;
+      });
+      const ready = () => readyNick(login, auth, v.password);
+      if (reply.mfa) return void askCode(login, reply.mfa, ready);
       keep(reply, staying);
+      await ready();
       await cabinet();
-    }, [email(mail), password(t('Password'), 'password', false), rememberMe()]),
+    }, [field(t('Email or nickname'), 'login', { type: 'text', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', maxlength: 254, value: known }), password(t('Password'), 'password', false), rememberMe()]),
     otherWays(),
     h('div', { class: 'links' }, link(t('Create an account'), () => signUp()), link(t('Forgot your password?'), () => forgot())));
 }
@@ -170,11 +193,12 @@ function signUp() {
     form(t('Create an account'), async (v) => {
       same(v.password, v.again);
       const { auth } = await passwordKeys(v.email, v.password);
-      const reply = await open('POST', '/auth/v1/signup', { email: v.email, password: auth });
+      const reply = await open('POST', '/auth/v1/signup', { email: v.email, password: auth, nick: v.nick, by_nick: await newNickAuth(v.password) });
       if (!reply.access_token) return void letter(v.email, t('Confirm your email'), t('Open the link in the email and your account is ready.'));
       keep(reply, false);
       await cabinet(true);
     }, [
+      nickname(),
       email(),
       password(t('Password'), 'password', true, t('At least {0} characters. It also encrypts your data, so don’t reuse a password from another site.', MIN)),
       password(t('Repeat the password'), 'again', true),
@@ -209,7 +233,8 @@ async function reset() {
     form(t('Save password'), async (v) => {
       same(v.password, v.again);
       const next = await passwordKeys(user.email, v.password);
-      const setPassword = () => mine('PUT', '/auth/v1/user', { password: next.auth }).catch((e) => {
+      const byNick = await newNickAuth(v.password);
+      const setPassword = () => mine('PUT', '/auth/v1/user', { password: next.auth, by_nick: byNick }).catch((e) => {
         // Пароль уже сохранился в прошлый раз, а связь оборвалась позже.
         if (e.code !== 'same_password') throw e;
       });
@@ -277,10 +302,20 @@ function profile(user, info) {
   } });
   const pick = h('label', { class: 'pick', title: t('Choose a picture') }, file, face);
   draw();
-  const nick = field(t('Nickname'), 'nick', { type: 'text', autocomplete: 'nickname', maxlength: 32, value: info.nick, required: false });
+  const nick = nickname(info.nick);
+  const hints = {
+    on: t('2 to 32 characters. You can sign in with it instead of your email.'),
+    once: t('To sign in with your nickname, first sign out and sign in once with your email.'),
+    password: t('To sign in with your nickname, set a password under Protection.'),
+    taken: t('Someone else already uses this nickname to sign in. Choose another one.'),
+  };
+  const hint = () => { nick.querySelector('small').textContent = hints[info.byNick] ?? hints.on; };
+  hint();
   const save = form(t('Save'), async (v) => {
     await mine('PUT', '/nova/profile', { nick: v.nick });
     info.nick = v.nick.trim();
+    if (info.byNick === 'taken') info.byNick = 'on';
+    hint();
     title.textContent = info.nick || t('Your account');
     draw();
     nick.querySelector('input').defaultValue = info.nick;
@@ -370,7 +405,7 @@ function firstPassword(user, vault) {
       if (!vault) same(v.next, v.again);
       const next = await passwordKeys(user.email, v.next);
       if (vault && !(await openByPassword(next.wrap, vault))) throw new Told(t('That encryption password didn’t work'));
-      await mine('PUT', '/auth/v1/user', { password: next.auth });
+      await mine('PUT', '/auth/v1/user', { password: next.auth, by_nick: await newNickAuth(v.next) });
       await cabinet();
     }, vault
       ? [password(t('Encryption password'), 'next', false)]
@@ -382,13 +417,14 @@ function changePassword(user) {
       form(t('Change password'), async (v) => {
         same(v.next, v.again);
         const [old, next] = [await passwordKeys(user.email, v.current), await passwordKeys(user.email, v.next)];
+        const byNick = await newNickAuth(v.next);
         const vault = await vaultOf();
         const root = vault && (await openByPassword(old.wrap, vault));
         if (vault && !root) throw new Told(t('That current password didn’t work'));
         // Пока пароль меняется, подходят оба: обрыв связи не закроет доступ к данным.
         if (root) await saveVault(user.id, await pack(root, [old.wrap, next.wrap], byRecovery(vault)));
         try {
-          await mine('PUT', '/auth/v1/user', { password: next.auth, current_password: old.auth });
+          await mine('PUT', '/auth/v1/user', { password: next.auth, current_password: old.auth, by_nick: byNick });
         } catch (e) {
           if (e.status && root) await saveVault(user.id, vault);
           throw e.code === 'invalid_credentials' ? new Told(t('That current password didn’t work')) : e;
@@ -528,8 +564,20 @@ function removalPart(user, info) {
   return fold(t('Delete account'), t('The data on your computers stays.'), list, body);
 }
 
-async function cabinet(fresh = false, problem = '') {
+/** Без ника в кабинет не попасть. suggested: имя из Google, его можно оставить или сменить. */
+function askNick(suggested, next) {
+  const input = nickname(suggested);
+  show(false, h('h1', {}, t('Choose a nickname')), h('p', {}, t('It appears at the top of the site and in Nova. You can change it later.')),
+    form(t('Continue'), async (v) => {
+      await mine('PUT', '/nova/profile', { nick: v.nick });
+      await next();
+    }, [input]));
+  input.querySelector('input').focus();
+}
+
+async function cabinet(fresh = false, problem = '', naming = false) {
   const [user, info, visits] = await Promise.all([mine('GET', '/auth/v1/user'), mine('GET', '/nova/summary'), mine('GET', '/nova/sessions')]);
+  if (naming || (!info.nick && !info.deleteAt)) return askNick(info.nick, () => cabinet(fresh, problem));
   const vault = info.password ? null : await vaultOf();
   const fact = (name, value) => h('div', {}, h('dt', {}, name), h('dd', {}, String(value)));
   const empty = !Object.keys(info.kinds).length;

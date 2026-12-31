@@ -16,7 +16,7 @@
 <p>An account is optional. Without one, the browser sends nothing to this server.</p>
 <h2>What the server sees if you have an account</h2>
 <ul>
-<li>Your email address. It is encrypted in the database, but the server can decrypt it to send you emails. The date you signed up, and your nickname and picture if you added them. These are not encrypted.</li>
+<li>Your email address. It is encrypted in the database, but the server can decrypt it to send you emails. The date you signed up, and your nickname and picture if you added them. These are not encrypted. Each nickname belongs to one person, so anyone who tries to take yours will see that it’s taken. It never reveals your email.</li>
 <li>If you signed in with Google or Apple: your profile number in that service and your email address, plus your name and photo from Google. Nova doesn’t get your password there, your messages or your contacts.</li>
 <li>A hash of the key made from your password. The password itself is never sent or stored.</li>
 <li>Encrypted entries: bookmarks, history, settings, themes, passwords and your list of extensions. Only the kind of entry, its size and when it changed are visible.</li>

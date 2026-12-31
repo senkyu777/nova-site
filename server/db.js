@@ -83,6 +83,8 @@ const LATER = [
     until INTEGER NOT NULL,
     tries INTEGER NOT NULL DEFAULT 0
   )`,
+  // Ник из неподтверждённой регистрации. Он закрепится, когда откроют ссылку из того же письма.
+  `CREATE TABLE IF NOT EXISTS wishes (token TEXT PRIMARY KEY, user_id TEXT NOT NULL, data TEXT NOT NULL)`,
 ];
 
 // Столбцы, которых не было в первой версии. verified: почту подтвердили письмом или через Google.
@@ -96,6 +98,11 @@ const COLUMNS = [
   "sessions ADD COLUMN info TEXT NOT NULL DEFAULT ''",
   // Зашифрованная почта. В столбце email тогда лежит её отпечаток.
   "users ADD COLUMN sealed TEXT NOT NULL DEFAULT ''",
+  // Ник без различий в регистре: по нему входят, у двух людей он не совпадёт. Пусто: по нику не войти.
+  "users ADD COLUMN nick_key TEXT NOT NULL DEFAULT ''",
+  // Соль и ключ для входа по нику. Они отдельные: соль для входа по почте выдала бы саму почту.
+  "users ADD COLUMN nick_salt TEXT NOT NULL DEFAULT ''",
+  "users ADD COLUMN nick_pass TEXT NOT NULL DEFAULT ''",
 ];
 
 export async function openDb(url, authToken) {
@@ -106,6 +113,7 @@ export async function openDb(url, authToken) {
       if (!/duplicate column/i.test(String(e?.message))) throw e;
     });
   }
+  await client.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_nick ON users (nick_key) WHERE nick_key <> ''");
   return {
     all: async (sql, ...args) => (await client.execute({ sql, args })).rows,
     one: async (sql, ...args) => (await client.execute({ sql, args })).rows[0] ?? null,

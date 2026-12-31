@@ -6,6 +6,7 @@ import { hash, verify } from '@node-rs/argon2';
 import { LETTERS, PAGES, langOf } from './letters.js';
 import { limiter } from './limits.js';
 import { createMails } from './mails.js';
+import { claimNicks, cleanNick, isNickTaken, nickKey } from './nicks.js';
 import { googlePicture, identify, pictureOf } from './providers.js';
 import { countryOf, createSealer, deviceOf } from './visits.js';
 
@@ -53,6 +54,7 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
   const mails = createMails(dataKey);
   await mails.check(db);
   await mails.upgrade(db);
+  await claimNicks(db);
   const nobody = await hash(secret(), ARGON);
   // Через запятую можно указать несколько своих адресов, первый главный.
   const sites = [...siteUrl.split(','), publicUrl].map((s) => s.trim().replace(/\/$/, '')).filter(Boolean);
@@ -70,6 +72,7 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
   const codesSent = limiter(8, HOUR);
   const visitLetters = limiter(5, DAY);
   const requests = limiter(600, MIN);
+  const salts = limiter(60, 15 * MIN);
 
   // Cloudflare перед Render сам ставит этот заголовок, подделать его снаружи нельзя.
   const ip = (req) => (trustProxy && req.headers['cf-connecting-ip']) || req.ip;
@@ -143,7 +146,7 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
   const signedIn = async (req) => {
     const token = /^Bearer ([\w-]{43})$/.exec(req.headers.authorization ?? '')?.[1];
     const row = token && (await db.one(
-      `SELECT s.id AS session, s.recovery_until, u.id, u.email, u.sealed, u.pass, u.created, u.bytes, u.nick, u.verified, u.twofa, u.delete_at
+      `SELECT s.id AS session, s.recovery_until, u.id, u.email, u.sealed, u.pass, u.created, u.bytes, u.nick, u.nick_key, u.nick_pass, u.verified, u.twofa, u.delete_at
        FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.access = ? AND s.access_until > ?`,
       sha(token), Date.now(),
     ));
@@ -163,6 +166,19 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
     if (typeof raw !== 'string' || !AUTH.test(raw)) refuse(422, 'weak_password', 'Пароль должен прийти в виде ключа Nova');
     return raw;
   };
+  const askedNick = (raw) => {
+    const nick = cleanNick(raw);
+    if ([...nick].length > 32) refuse(400, 'nick_long', 'Ник не длиннее 32 символов');
+    if (!nickKey(nick)) refuse(400, 'nick_invalid', 'В нике от 2 до 32 символов, без знака @');
+    return nick;
+  };
+  const nickTaken = () => refuse(422, 'nick_taken', 'Этот ник уже занят');
+  /** Соль и ключ для входа по нику. Программы, которые о нём не знают, их не присылают. */
+  const byNick = async (raw) => {
+    if (raw === undefined) return ['', ''];
+    if (!/^[\w-]{43}$/.test(raw?.salt ?? '')) refuse(400, 'bad_request', 'Неверная соль');
+    return [raw.salt, await hash(cleanAuth(raw.password), ARGON)];
+  };
   const cleanRedirect = (raw) => {
     if (typeof raw === 'string' && (LOOPBACK.test(raw) || accountPages.includes(raw))) return raw;
     return accountPages[0];
@@ -170,7 +186,7 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
 
   // Каждое письмо подтверждает пароль, введённый вместе с ним: повторная
   // регистрация на чужую почту не подменит пароль из первого письма.
-  async function sendLink(req, user, type, redirect, pass = null) {
+  async function sendLink(req, user, type, redirect, pass = null, wish = null) {
     if (letters.blocked(user.email) || lettersFromIp.blocked(ip(req))) {
       refuse(429, 'over_email_send_rate_limit', 'Письма отправлялись слишком часто. Попробуйте через час');
     }
@@ -178,6 +194,7 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
     lettersFromIp.hit(ip(req));
     const token = secret();
     await db.run('INSERT INTO links VALUES (?, ?, ?, ?, ?, ?)', sha(token), user.id, type, redirect, Date.now() + LINK_MS, pass);
+    if (wish) await db.run('INSERT INTO wishes VALUES (?, ?, ?)', sha(token), user.id, JSON.stringify(wish));
     const lang = langOf(req);
     const link = `${publicUrl}/auth/v1/verify?token=${token}&lang=${lang}`;
     await mail(user.email, ...LETTERS[lang][type](link));
@@ -236,22 +253,32 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
   app.post('/auth/v1/signup', async (req) => {
     const email = cleanEmail(req.body?.email);
     const auth = cleanAuth(req.body?.password);
+    // Сайт без ника не регистрирует. Nova о нём пока не спрашивает, поэтому сервер её пропускает.
+    const nick = req.body.nick === undefined ? '' : askedNick(req.body.nick);
     if (signUps.blocked(ip(req))) refuse(429, 'over_request_rate_limit', 'Слишком много регистраций. Попробуйте позже');
     signUps.hit(ip(req));
     const redirect = cleanRedirect(req.query.redirect_to);
     const pass = await hash(auth, ARGON);
+    const [nickSalt, nickPass] = await byNick(req.body.by_nick);
     const user = { id: randomUUID(), email };
+    const find = () => db.one('SELECT id, confirmed FROM users WHERE email = ?', mails.index(email));
+    const exists = () => refuse(422, 'user_already_exists', 'Аккаунт с этой почтой уже есть');
+    if ((await find())?.confirmed) exists();
+    if (nick && (await db.one('SELECT 1 AS yes FROM users WHERE nick_key = ?', nickKey(nick)))) nickTaken();
+    // Пока почту не подтвердили, ник не занят: чужой адрес не удержит его.
+    const now = mail ? ['', '', '', ''] : [nick, nickKey(nick), nickSalt, nickPass];
     const added = await db.run(
-      'INSERT INTO users (id, email, sealed, pass, confirmed, created) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (email) DO NOTHING',
-      user.id, mails.index(email), mails.seal(email, user.id), pass, mail ? 0 : 1, Date.now(),
-    );
+      `INSERT INTO users (id, email, sealed, pass, confirmed, created, nick, nick_key, nick_salt, nick_pass)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (email) DO NOTHING`,
+      user.id, mails.index(email), mails.seal(email, user.id), pass, mail ? 0 : 1, Date.now(), ...now,
+    ).catch((e) => (isNickTaken(e) ? nickTaken() : Promise.reject(e)));
     if (!added) {
-      const old = await db.one('SELECT id, confirmed FROM users WHERE email = ?', mails.index(email));
-      if (!mail || !old || old.confirmed) refuse(422, 'user_already_exists', 'Аккаунт с этой почтой уже есть');
+      const old = await find();
+      if (!mail || !old || old.confirmed) exists();
       user.id = old.id;
     }
     if (!mail) return openSession(req, user);
-    await sendLink(req, user, 'signup', redirect, pass);
+    await sendLink(req, user, 'signup', redirect, pass, { nick, salt: nickSalt, pass: nickPass });
     return user;
   });
 
@@ -269,10 +296,16 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
         sha(access), Date.now() + ACCESS_MS, Date.now() + REFRESH_MS, sealer.seal(visit(req, sealer.open(row.info, row.session)?.at ?? 0), row.session), row.session);
       return tokens(row, access, refresh);
     }
-    if (req.query.grant_type === 'pkce') return openSession(req, await personOf(await takeIdentity(req.body)));
+    if (req.query.grant_type === 'pkce') {
+      const { created = false, ...user } = await personOf(await takeIdentity(req.body));
+      return { ...(await openSession(req, user)), created };
+    }
     if (req.query.grant_type !== 'password') refuse(400, 'unsupported_grant_type', 'Такой способ входа не поддерживается');
 
-    const email = cleanEmail(req.body?.email);
+    const wanted = typeof req.body?.nick === 'string' ? nickKey(req.body.nick) : null;
+    const named = wanted ? mails.read(await db.one('SELECT id, email, sealed, nick_pass AS pass, confirmed, twofa FROM users WHERE nick_key = ?', wanted)) : null;
+    // Попытки по нику и по почте считаются вместе.
+    const email = wanted === null ? cleanEmail(req.body?.email) : named?.email ?? `ник ${wanted}`;
     const auth = String(req.body?.password ?? '').slice(0, 100);
     if (wrongPassword.blocked(email) || wrongFromIp.blocked(ip(req))) {
       refuse(429, 'over_request_rate_limit', 'Слишком много попыток. Подождите 15 минут');
@@ -280,7 +313,7 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
     // Считаем до проверки: иначе одновременные запросы обошли бы предел.
     wrongPassword.hit(email);
     wrongFromIp.hit(ip(req));
-    const user = mails.read(await db.one('SELECT id, email, sealed, pass, confirmed, twofa FROM users WHERE email = ?', mails.index(email)));
+    const user = wanted === null ? mails.read(await db.one('SELECT id, email, sealed, pass, confirmed, twofa FROM users WHERE email = ?', mails.index(email))) : named;
     // Без аккаунта проверка длится столько же, поэтому по времени ответа его не найти.
     const ok = await checkPassword(user?.pass ?? '', auth);
     if (!user || !ok) refuse(400, 'invalid_credentials', 'Неверная почта или пароль');
@@ -292,6 +325,17 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
       if (!(await allowed(req, user))) refuse(400, 'email_not_confirmed', 'Разрешите вход по ссылке из письма и войдите ещё раз');
     }
     return openSession(req, user, { proved: user.twofa === 1 });
+  });
+
+  // Почта входит в обычный ключ пароля, а по нику её никому показывать нельзя.
+  // Поэтому для ника есть своя случайная соль, она ничего о человеке не говорит.
+  app.post('/nova/salt', async (req) => {
+    if (salts.blocked(ip(req))) refuse(429, 'over_request_rate_limit', 'Слишком много попыток. Подождите 15 минут');
+    salts.hit(ip(req));
+    const key = nickKey(req.body?.nick);
+    const row = key && (await db.one("SELECT nick_salt FROM users WHERE nick_key = ? AND nick_pass <> ''", key));
+    if (!row) refuse(400, 'nick_unknown', 'По этому нику войти нельзя. Войдите по почте');
+    return { salt: row.nick_salt };
   });
 
   app.post('/nova/mfa', async (req) => {
@@ -344,13 +388,13 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
     return { provider: row.provider, ...JSON.parse(row.who) };
   }
 
-  const cleanNick = (raw) => String(raw ?? '').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim();
-
   async function attach(userId, who) {
     const added = await db.run('INSERT INTO identities VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING', who.provider, who.sub, userId, mails.sealLinked(who));
     if (!added) return false;
     // Имя и фото берём, только если своих ещё нет.
-    await db.run("UPDATE users SET nick = ? WHERE id = ? AND nick = ''", [...cleanNick(who.name)].slice(0, 32).join(''), userId);
+    // Занятое имя не подойдёт: тогда ник спросит сайт.
+    const name = [...cleanNick(who.name)].slice(0, 32).join('').trim();
+    if (nickKey(name)) await db.run("UPDATE OR IGNORE users SET nick = ?, nick_key = ? WHERE id = ? AND nick = ''", name, nickKey(name), userId);
     const picture = who.picture && (await googlePicture(who.picture));
     if (picture) await db.run('INSERT INTO avatars VALUES (?, ?) ON CONFLICT DO NOTHING', userId, picture);
     return true;
@@ -376,7 +420,7 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
       ["INSERT INTO users (id, email, sealed, pass, confirmed, verified, created) VALUES (?, ?, ?, '', 1, 1, ?) ON CONFLICT (email) DO NOTHING", user.id, mails.index(user.email), mails.seal(user.email, user.id), Date.now()],
     ]);
     if (!added.rowsAffected || !(await attach(user.id, who))) return (await find()) ?? refuse(409, 'flow_state_not_found', 'Попробуйте ещё раз');
-    return user;
+    return { ...user, created: true };
   }
 
   app.post('/nova/link', mine, async (req, reply) => {
@@ -442,9 +486,14 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
       return linkPage(req, reply, 'allowed');
     }
     if (link.type === 'signup') {
+      const row = await db.one('SELECT data FROM wishes WHERE token = ?', sha(String(req.query.token)));
+      const wish = { nick: '', salt: '', pass: '', ...JSON.parse(row?.data ?? '{}') };
       await db.batch([
-        ['UPDATE users SET confirmed = 1, pass = ? WHERE id = ? AND confirmed = 0', link.pass, link.id],
+        // Ник могли занять, пока письмо ждало: тогда сайт спросит другой.
+        ['UPDATE OR IGNORE users SET nick = ?, nick_key = ? WHERE id = ? AND confirmed = 0', wish.nick, nickKey(wish.nick), link.id],
+        ['UPDATE users SET confirmed = 1, pass = ?, nick_salt = ?, nick_pass = ? WHERE id = ? AND confirmed = 0', link.pass, wish.salt, wish.pass, link.id],
         ['DELETE FROM links WHERE user_id = ?', link.id],
+        ['DELETE FROM wishes WHERE user_id = ?', link.id],
       ]);
     }
     await db.batch([
@@ -462,6 +511,8 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
   app.put('/auth/v1/user', mine, async (req) => {
     const { me } = req;
     const next = cleanAuth(req.body?.password);
+    // Прежний ключ для ника со старым паролем больше не подходит, даже если нового не прислали.
+    const [nickSalt, nickPass] = await byNick(req.body.by_nick);
     // Вошедший через Google или Apple задаёт первый пароль, прежнего у него нет.
     if (me.recovery_until < Date.now() && me.pass) {
       if (wrongPassword.blocked(me.email)) refuse(429, 'over_request_rate_limit', 'Слишком много попыток. Подождите 15 минут');
@@ -472,7 +523,7 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
     if (await checkPassword(me.pass, next)) refuse(422, 'same_password', 'Новый пароль совпадает со старым');
     // Остальные устройства выходят: пароль часто меняют, когда его узнал кто-то ещё.
     await db.batch([
-      ['UPDATE users SET pass = ? WHERE id = ?', await hash(next, ARGON), me.id],
+      ['UPDATE users SET pass = ?, nick_salt = ?, nick_pass = ? WHERE id = ?', await hash(next, ARGON), nickSalt, nickPass, me.id],
       ['UPDATE sessions SET recovery_until = 0 WHERE id = ?', me.session],
       ['DELETE FROM sessions WHERE user_id = ? AND id <> ?', me.id, me.session],
       ['DELETE FROM links WHERE user_id = ?', me.id],
@@ -560,7 +611,7 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
   });
 
   const removeUser = (id) => db.batch([
-    ...['items', 'vault', 'sessions', 'links', 'codes', 'identities', 'avatars', 'known'].map((t) => [`DELETE FROM ${t} WHERE user_id = ?`, id]),
+    ...['items', 'vault', 'sessions', 'links', 'codes', 'identities', 'avatars', 'known', 'wishes'].map((t) => [`DELETE FROM ${t} WHERE user_id = ?`, id]),
     ['DELETE FROM users WHERE id = ?', id],
   ]);
   app.post('/rest/v1/rpc/nova_delete_me', mine, async (req, reply) => {
@@ -592,6 +643,8 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
       db.all('SELECT provider, sub, email FROM identities WHERE user_id = ?', me.id),
     ]);
     return {
+      // Можно ли войти по нику, а если нельзя, то почему.
+      byNick: !me.pass ? 'password' : !me.nick_pass ? 'once' : !me.nick_key ? 'taken' : 'on',
       deleteAt: me.delete_at, nick: me.nick, avatar: avatar?.data ?? '', twofa: me.twofa === 1, mail: Boolean(mail), password: me.pass !== '',
       linked: Object.fromEntries(linked.map((i) => [i.provider, mails.readLinked(i)])),
       kinds: Object.fromEntries(kinds.map((k) => [k.kind, k.n])), bytes: me.bytes, limit: MAX_BYTES, sessions: devices.n,
@@ -602,9 +655,8 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
     const { nick, avatar } = req.body ?? {};
     const changes = [];
     if (nick !== undefined) {
-      const clean = cleanNick(nick);
-      if ([...clean].length > 32) refuse(400, 'nick_long', 'Ник не длиннее 32 символов');
-      changes.push(['UPDATE users SET nick = ? WHERE id = ?', clean, req.me.id]);
+      const clean = cleanNick(nick) && askedNick(nick);
+      changes.push(['UPDATE users SET nick = ?, nick_key = ? WHERE id = ?', clean, nickKey(clean), req.me.id]);
     }
     if (avatar === null) changes.push(['DELETE FROM avatars WHERE user_id = ?', req.me.id]);
     else if (avatar !== undefined) {
@@ -612,7 +664,7 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
       if (!picture) refuse(400, 'bad_picture', 'Подойдёт PNG, JPEG или WebP');
       changes.push(['INSERT INTO avatars VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET data = excluded.data', req.me.id, picture]);
     }
-    if (changes.length) await db.batch(changes);
+    if (changes.length) await db.batch(changes).catch((e) => (isNickTaken(e) ? nickTaken() : Promise.reject(e)));
     return reply.code(204).send();
   });
 
@@ -624,6 +676,14 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
     if (!(await checkPassword(me.pass, String(req.body?.password ?? '').slice(0, 100)))) refuse(400, 'invalid_credentials', 'Пароль не подошёл');
     wrongPassword.clear(me.email);
   };
+  // Аккаунты, созданные до входа по нику или в Nova, получают ключ при первом входе по почте.
+  app.post('/nova/by-nick', mine, async (req, reply) => {
+    await confirmPassword(req);
+    const [salt, pass] = await byNick(req.body.by_nick ?? null);
+    // Пароль могли сменить, пока шла проверка.
+    await db.run('UPDATE users SET nick_salt = ?, nick_pass = ? WHERE id = ? AND pass = ?', salt, pass, req.me.id, req.me.pass);
+    return reply.code(204).send();
+  });
   // Включение начинается с кода: так видно, что письма доходят и человек себя не запрёт.
   app.post('/nova/twofa', mine, async (req) => {
     if (!req.me.pass) refuse(400, 'no_password', 'Двухэтапный вход нужен только для входа по паролю');
@@ -668,11 +728,13 @@ export async function createApp({ db, mail = null, providers = {}, visitKey = ''
   const sweep = async () => {
     // Пока новая версия запускается, старая ещё могла записать почту открыто.
     await mails.upgrade(db);
+    await claimNicks(db);
     const now = Date.now();
     for (const { id } of await db.all('SELECT id FROM users WHERE delete_at > 0 AND delete_at < ?', now)) await removeUser(id);
     await db.batch([
       ['DELETE FROM sessions WHERE refresh_until < ?', now],
       ['DELETE FROM links WHERE until < ?', now],
+      ['DELETE FROM wishes WHERE token NOT IN (SELECT token FROM links)'],
       ['DELETE FROM codes WHERE until < ?', now],
       ['DELETE FROM oauth WHERE until < ?', now],
     ]);
