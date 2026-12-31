@@ -7,7 +7,7 @@ const from = fileURLToPath(new URL('../public/', import.meta.url));
 const to = process.argv[2];
 if (!to) throw new Error('Укажите папку: node scripts/mirror.mjs mirror');
 
-const main = /SERVER = '([^']+)'/.exec(readFileSync(join(from, 'js/config.js'), 'utf8'))[1];
+const main = /SITE = '([^']+)'/.exec(readFileSync(join(from, 'js/config.js'), 'utf8'))[1];
 // Вход и кабинет работают только рядом с сервером, поэтому ссылки на них ведут на основной сайт.
 const ONLY_MAIN = ['account.html', 'account.js', 'oauth.js', 'picture.js'];
 const SAFE = "default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' data:; base-uri 'none'; form-action 'self'";

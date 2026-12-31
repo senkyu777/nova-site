@@ -17,7 +17,7 @@ test('запасной сайт собирается целиком, а вход
     assert.doesNotMatch(html, /href="account\.html/, page);
     for (const [, link] of html.matchAll(/(?:href|src)="(?!https?:|data:|#|\.\/)([^"#?]+)/g)) assert.ok(existsSync(join(dir, link)), `${page}: ${link}`);
   }
-  assert.match(readFileSync(join(dir, 'index.html'), 'utf8'), /href="https:\/\/[^"]+\/account\.html"/);
+  assert.match(readFileSync(join(dir, 'index.html'), 'utf8'), /href="https:\/\/nova-browser\.site\/account\.html"/);
   // Каждый модуль, который просят скрипты, есть на месте.
   for (const name of readdirSync(join(dir, 'js'), { recursive: true }).filter((f) => f.endsWith('.js'))) {
     const path = join(dir, 'js', name);

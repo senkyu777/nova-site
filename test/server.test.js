@@ -157,3 +157,13 @@ test('сайт отдаётся со строгой политикой безо�
   }
   assert.equal((await call('GET', '/../package.json')).status, 404);
 });
+
+test('на своём домене и старом адресе страницы обращаются к своему серверу', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../public/js/config.js', import.meta.url), 'utf8').replaceAll('export ', '');
+  const api = (origin) => new Function('location', `${source}; return API;`)(new URL(origin));
+  const old = 'https://nova-browser-api.onrender.com';
+  assert.equal(api('https://nova-browser.site'), '');
+  assert.equal(api(old), '');
+  assert.equal(api('https://senkyu777.github.io'), old);
+});
