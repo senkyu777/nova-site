@@ -1,6 +1,6 @@
 import { t } from './lang.js';
 import { RELEASES } from './config.js';
-import { dateOf, github, notesLang, readNotes, versionOf } from './releases.js';
+import { dateOf, github, kindOf, notesLang, readNotes, versionOf } from './releases.js';
 import { seal } from './crypto.js';
 import { Contour } from './contour.js';
 import { calm, flash, follow, pauseAway, reveal, scramble, shine, slider, spotlight, wake, wave } from './motion.js';
@@ -225,11 +225,13 @@ try {
     $$('[data-download]').forEach((a) => (a.href = file.browser_download_url));
     $('[data-version]').textContent = t('Version {0}, {1} MB', versionOf(release), Math.round(file.size / 2 ** 20));
   }
-  // У маленьких выпусков с исправлениями новостей мало, для них на странице остаётся прошлый большой.
-  const items = readNotes(release.body).filter((p) => /^новое/i.test(p.title)).flatMap((p) => p.items).slice(0, 4);
-  if (versionOf(release) && items.length > 1) {
-    $('#news-version').textContent = t('Version {0}', versionOf(release));
+  const version = versionOf(release);
+  if (version) {
+    $('#news-version').textContent = t('Version {0}', version) + ', ';
     $('#news-date').textContent = dateOf(release);
-    $('#news-list').replaceChildren(...items.map((text) => Object.assign(document.createElement('li'), { lang: notesLang, textContent: text })));
+    const items = readNotes(release.body).filter((p) => ['new', 'fixed'].includes(kindOf(p.title))).flatMap((p) => p.items).slice(0, 4);
+    if (items.length) {
+      $('#news-list').replaceChildren(...items.map((text) => Object.assign(document.createElement('li'), { lang: notesLang, textContent: text })));
+    }
   }
 } catch { /* останется ссылка на страницу выпусков */ }

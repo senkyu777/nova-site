@@ -106,6 +106,7 @@ export default {
   "Version 1.7": "Версия 1.7",
   "30 December 2026": "30 декабря 2026",
   "29 December 2026": "29 декабря 2026",
+  "Release notes on GitHub": "Описание выпуска на GitHub",
   "All updates": "Все обновления",
   "One tab can take its own road, and neither Windows nor your other tabs will notice.": "Своя дорога для одной вкладки: остальные и Windows ничего не заметят.",
   "The sound visualizer runs along the edge of the tab, in seven styles.": "Визуализер звука движется по контуру вкладки, семь стилей.",
