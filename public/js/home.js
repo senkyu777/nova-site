@@ -230,8 +230,8 @@ try {
     $('#news-version').textContent = t('Version {0}', version) + ', ';
     $('#news-date').textContent = dateOf(release);
     const items = readNotes(release.body).filter((p) => ['new', 'fixed'].includes(kindOf(p.title))).flatMap((p) => p.items).slice(0, 4);
-    if (items.length) {
-      $('#news-list').replaceChildren(...items.map((text) => Object.assign(document.createElement('li'), { lang: notesLang, textContent: text })));
-    }
+    const list = $('#news-list');
+    const rows = items.map((text) => Object.assign(document.createElement('li'), { lang: notesLang, textContent: text }));
+    list.replaceChildren(...(rows.length ? rows : [list.lastElementChild]));
   }
-} catch { /* останется ссылка на страницу выпусков */ }
+} catch { /* останется последний проверенный выпуск */ }
