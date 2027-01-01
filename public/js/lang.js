@@ -35,12 +35,16 @@ globalThis.document?.documentElement.classList.remove('wait');
 /** Запоминает язык и открывает страницу заново, на том же месте. */
 export function setLang(next) {
   if (next === lang) return;
+  const url = new URL(location.href);
   try {
     localStorage.setItem('nova-lang', next);
+    url.searchParams.delete('lang');
   } catch {
-    return location.assign(`${location.pathname}?lang=${next}`); // хранилище закрыто: язык останется только на этой странице
+    url.searchParams.set('lang', next);
+    return location.assign(url.href); // хранилище закрыто: язык останется только на этой странице
   }
   const tab = document.querySelector('[data-tab][aria-pressed="true"]')?.dataset.tab;
-  if (tab) history.replaceState(null, '', `#${tab}`);
+  if (tab) url.hash = tab;
+  history.replaceState(null, '', url.href);
   location.reload();
 }

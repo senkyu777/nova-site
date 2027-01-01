@@ -1,6 +1,6 @@
 import { t } from './lang.js';
 import { RELEASES } from './config.js';
-import { dateOf, github, kindOf, notesLang, readNotes, versionOf } from './releases.js';
+import { dateOf, github, kindOf, localizedNotes, notesLink, versionOf } from './releases.js';
 import { seal } from './crypto.js';
 import { Contour } from './contour.js';
 import { calm, flash, follow, pauseAway, reveal, scramble, shine, slider, spotlight, wake, wave } from './motion.js';
@@ -229,9 +229,12 @@ try {
   if (version) {
     $('#news-version').textContent = t('Version {0}', version) + ', ';
     $('#news-date').textContent = dateOf(release);
-    const items = readNotes(release.body).filter((p) => ['new', 'fixed'].includes(kindOf(p.title))).flatMap((p) => p.items).slice(0, 4);
+    const items = localizedNotes(release)
+      .filter((p) => !p.title || ['new', 'fixed'].includes(kindOf(p.title)))
+      .flatMap((p) => p.items.length ? p.items : p.notes).slice(0, 4);
     const list = $('#news-list');
-    const rows = items.map((text) => Object.assign(document.createElement('li'), { lang: notesLang, textContent: text }));
+    const rows = items.map((text) => Object.assign(document.createElement('li'), { textContent: text }));
+    if (!rows.length) Object.assign(list.lastElementChild.querySelector('a'), notesLink(release));
     list.replaceChildren(...(rows.length ? rows : [list.lastElementChild]));
   }
 } catch { /* останется последний проверенный выпуск */ }
